@@ -9,6 +9,9 @@ and the retired sunrise, which is still served for profiles that already have it
 - **Nature:** sun, rain cloud, rainbow, cactus, mushroom, flower, tree, snowman.
 - **Food:** avocado, doughnut, pizza, ice cream, watermelon, cupcake, taco, strawberry.
 
+Homestead's icon, `images/icon.jpg` (the picture in the plugin catalogue), is Starkfin artwork too: a house
+with the fox, bear and panda avatars.
+
 Copyright (c) 2026 Starker3. All rights reserved.
 
 They are not covered by Homestead's MIT licence. Permission to use them is given only as
