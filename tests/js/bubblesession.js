@@ -1,19 +1,16 @@
 /*
  * Who the Switch Profile button belongs to, and when it is there at all.
  *
- * Four defects in 1.6.4, all reported from one household's iPad and fixed first in
- * OleRaehcke/Homestead-JellyProfiles, a fork that tracks this repository:
+ * It covers four cases:
  *
- *   1. With "Ask who's watching on startup" off there was no button, ever. The bubble
- *      needed an active-profile marker, only the gate sets one, and it lives in
- *      sessionStorage — so in button mode with the gate off there was no way to switch.
- *   2. The iOS app signs out without reloading. validateSessionState forgets the previous
- *      account on the sign-in screen, but only at init, so the old account's bubble sat on
- *      the sign-in screen and the next account inherited its master.
- *   3. With the stored master id missing, the household's own profiles were drawn as a
- *      linked "Kindred's Homestead" and Manage Profiles told the master to open the master.
- *   4. jellyfin-web scales every div inside .paper-icon-button-light by 1.8 for icon
- *      glyphs, and the header avatar is such a div.
+ *   1. With "Ask who's watching on startup" off, the button is still there. It doesn't depend
+ *      on the active-profile marker, which only the startup screen sets.
+ *   2. The iOS app signs out without reloading. The previous account's button is cleared on
+ *      the sign-in screen, so the next account doesn't inherit it.
+ *   3. With the stored main-account id missing, the household's own profiles are still shown
+ *      as the household's, and Manage Profiles still opens.
+ *   4. jellyfin-web scales every div inside .paper-icon-button-light by 1.8 for icon glyphs.
+ *      The header avatar is such a div and must keep its size.
  *
  * Each section is behavioural: the plugin is loaded whole and driven through checkRoute or
  * its real click handler, and what is asserted is what a person would see — whether the
