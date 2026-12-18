@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Which build of the plugin this harness loads, and therefore which runtime it
+         must itself run on. Homestead: net10.0 only (Jellyfin 12.4.0). -->
+    <HomesteadTfm Condition="'$(HomesteadTfm)' == ''">net10.0</HomesteadTfm>
+    <TargetFramework>$(HomesteadTfm)</TargetFramework>
+    <Nullable>disable</Nullable>
+    <AssemblyName>profilecreate</AssemblyName>
+    <RootNamespace>profilecreate</RootNamespace>
+    <RollForward>LatestMajor</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <!-- PluginConfiguration derives from BasePluginConfiguration in MediaBrowser.Model,
+       so reflecting on it needs the model assembly present at run time. -->
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Common" Version="12.4.0" />
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0" />
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Jellyfin.Plugin.Homestead">
+      <HintPath>$(MSBuildThisFileDirectory)..\..\..\bin\Release\$(HomesteadTfm)\Jellyfin.Plugin.Homestead.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

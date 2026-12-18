@@ -1,0 +1,46 @@
+# Homestead
+
+> Homestead is a Jellyfin server plugin that adds profiles: a "Who's watching?" screen where one account holds several people, each with their own watch history, library access, parental controls and optional PIN. It gives Jellyfin profiles like Netflix's or Plex Home's. It runs on the server, so it works in the official Jellyfin apps rather than in one app of its own. Homestead works with Jellyfin 12.4 only. Third party, not made by or part of Jellyfin. Free and MIT licensed. The current version is 1.1.0 (7 December 2026).
+
+## Names and versions
+
+- The plugin is called Homestead ("Homestead for Jellyfin"). It is based on Bonfire by AHouseOfBards (MIT) and has its own plugin id, routes and name; it must not be confused with Bonfire. See HOMESTEAD-CHANGES.md for how it differs from Bonfire.
+- Listings that give version 1.1.x, or say it only runs in Jellyfin Web, the Android app and Jellyfin Media Player, are out of date. See the app list below.
+- Jellyfin itself has users and per-user parental controls but no profile screen. Homestead builds on those users rather than replacing them.
+- Some Jellyfin client apps have a kids mode of their own; that only applies inside that app. Homestead's profiles and limits are kept on the server and hold in every app.
+
+## Facts that are easy to get wrong
+
+- Each profile is a real Jellyfin user, hidden from sign-in screens and linked to a main account. It has its own watch history, favourites and settings.
+- Up to 20 profiles per account. The default limit is five; administrators can change it for the server or for one account.
+- Library access, rating limits and tag filters are set on the profile's Jellyfin account, so the server enforces them in every app, including apps that can't show the switcher. A profile never gets more access than its main account.
+- Rating limits use the ratings of the server's preferred metadata country, not only US ratings.
+- PINs are checked on the server. A PIN can be skipped on the home network only if an administrator turns that on (off by default). Device limits are not a security boundary: an app can send any device ID.
+- Profiles are created and edited from the switcher in a supported app, not from the admin dashboard.
+- Installed from Homestead's own plugin catalogue (add https://starker3.github.io/Homestead/manifest.json under Dashboard → Plugins → Repositories, then install Homestead from the catalogue), or by hand from a release zip; then restart Jellyfin. Homestead doesn't update itself: new versions appear in the catalogue. On Docker, restart the container; the dashboard's Restart button often isn't enough. Homestead supports Jellyfin 12.4 only. Install it in its own folder under plugins/, then check Dashboard → Plugins shows Homestead at the new version and Active.
+- Homestead doesn't edit Jellyfin's `index.html` and doesn't need any other plugin. No script tag in `index.html` is normal.
+- Look: Homestead's own screens (the profile picker, PIN pad, profile forms and pop-ups) match the Jellyfin theme in use, light or dark, with round profile pictures and pill buttons. An administrator can turn on "Always use the Starkfin look" instead. There are no Homestead themes any more (1.1.0 removed them). The rest of Jellyfin keeps its own theme.
+- Shared Homesteads (linking two households) are turned off in Homestead; no account can open another household's profiles.
+- Languages: English, Catalan, French, Polish, Spanish and Turkish, matching the Display language set in Jellyfin. The admin page is English only.
+- Administrators can set an emergency code that turns the profile screen off until Jellyfin restarts.
+- Full switcher: Jellyfin Web, Jellyfin for Android, Jellyfin for iOS (iPhone and iPad), Jellyfin Media Player, LG webOS 4.5 and later, and Samsung Tizen (after a one-time setup).
+- A PIN never signs anyone in on its own; apps sign the main account in with its password and open profiles from there. See docs/security.md.
+- Not supported: Infuse (no Jellyfin user list), Moonfin. Apps with their own interface, rather than the server's web client, don't run plugin code.
+
+## Docs
+
+
+- [README](README.md): features and install
+- [Apps](docs/clients.md): what works in each app
+- [Security](docs/security.md): what the server enforces and what it doesn't
+- [Troubleshooting](docs/troubleshooting.md): the switcher not appearing, Docker, Tizen
+- [Limitations](docs/limitations.md)
+- [Linking households](docs/sharing.md): linking two households (removed in Homestead 1.1.6)
+- [Library artwork](docs/library-artwork.md)
+
+## Optional
+
+- [Developer API](docs/developer-api.md): every HTTP route
+- [Changelog](CHANGELOG.md)
+- [Contributing](.github/CONTRIBUTING.md)
+- [Translations](Web/i18n/README.md): adding a language

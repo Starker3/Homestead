@@ -1,0 +1,463 @@
+{
+  "_comment": [
+    "Every DOM selector Homestead's injection code aims at something it does not own.",
+    "",
+    "This file is the memory rule 'read the actual component before touching an injection",
+    "selector' turned into something a machine checks. tests/js/selectors.test.js fails on",
+    "any selector used by an injection function that is not listed here, so a new one",
+    "cannot be added without someone recording what it was verified against.",
+    "",
+    "status:",
+    "  ours     - an element Homestead itself creates",
+    "  generic  - a bare tag or attribute with no upstream dependency",
+    "  runtime  - rendered by a dependency at runtime (MUI), so it is absent from",
+    "             jellyfin-web's source and grepping for it there proves nothing",
+    "  theme    - deliberately aimed at third-party skins, not at stock jellyfin-web",
+    "  upstream - present in jellyfin-web, in the file named by 'source'",
+    "  dead     - aimed at stock jellyfin-web and NOT present in it",
+    "  plugin   - drawn by another Jellyfin plugin; 'source' names the plugin, its version and file",
+    "",
+    "Refresh the upstream/dead verdicts with: node tests/js/selectors.verify.js",
+    "(that one needs network; the test does not)."
+  ],
+  "verifiedAgainst": "jellyfin/jellyfin-web@release-10.11.z",
+  "verifiedOn": "2026-08-28",
+  "selectors": [
+    {
+      "selector": "#app-user-menu",
+      "status": "upstream",
+      "source": "src/components/toolbar/AppUserMenu.tsx"
+    },
+    {
+      "selector": "#app-user-menu .MuiBackdrop-root",
+      "status": "runtime",
+      "source": "@mui/material/Modal"
+    },
+    {
+      "selector": "#btnAddImage",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/userprofile.tsx"
+    },
+    {
+      "selector": "#image",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/userprofile.tsx"
+    },
+    {
+      "selector": "#jpf-menu-head",
+      "status": "ours"
+    },
+    {
+      "selector": "#myPreferencesMenuPage",
+      "status": "upstream",
+      "source": "src/apps/experimental/AppOverrides.scss"
+    },
+    {
+      "selector": "#profiles-floating-bubble",
+      "status": "ours"
+    },
+    {
+      "selector": "#profiles-gate-overlay",
+      "status": "ours"
+    },
+    {
+      "selector": "#profiles-preferences-menu-item",
+      "status": "ours"
+    },
+    {
+      "selector": "#profiles-user-menu-item",
+      "status": "ours"
+    },
+    {
+      "selector": "#profiles-userprofile-switch-btn",
+      "status": "ours"
+    },
+    {
+      "selector": "#selectAudioLanguage",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": "#uploadImage",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/userprofile.tsx"
+    },
+    {
+      "selector": "#userProfilePage",
+      "status": "upstream",
+      "source": "src/apps/stable/routes/user/userprofile.tsx"
+    },
+    {
+      "selector": ".MuiAvatar-root",
+      "status": "runtime",
+      "note": "1.1.1: MUI renders the avatar inside the user button"
+    },
+    {
+      "selector": ".MuiModal-root .MuiBackdrop-root",
+      "status": "runtime",
+      "source": "@mui/material/Modal"
+    },
+    {
+      "selector": ".btnExitVideo",
+      "status": "dead",
+      "note": "Playback detection in checkRoute. Not in the video controller, its markup, its stylesheet, or the html video player. Harmless where it is — one more class in a list the engine resolves from the class index — but it is not doing anything.",
+      "trackedBy": "P3-2"
+    },
+    {
+      "selector": ".card",
+      "status": "upstream",
+      "source": "src/components/cardbuilder/card.scss",
+      "note": "Was recorded against src/apps/dashboard/components/BaseCard.tsx, which contains only the cardbuilder import path. Real definition is \".card {\"."
+    },
+    {
+      "selector": ".checkboxContainer",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": ".fieldDescription",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": ".headerUserButton",
+      "status": "upstream",
+      "source": "src/scripts/libraryMenu.js",
+      "note": "The account button in Jellyfin’s header. _insertBeforeUserBtn asked for .headerButton-user, .btnCurrentUser and .headerButtonUser, none of which exists, so it always fell through to lastElementChild and never once inserted before the user button it is named for."
+    },
+    {
+      "selector": ".headerUsername",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/settings/index.tsx",
+      "note": "1.1.1: the account name heading on the menu page"
+    },
+    {
+      "selector": ".inputContainer",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": ".jpf-menu-choose",
+      "status": "ours"
+    },
+    {
+      "selector": ".jpf-menu-pin",
+      "status": "ours"
+    },
+    {
+      "selector": ".jpf-menu-switch",
+      "status": "ours"
+    },
+    {
+      "selector": ".jpf-restricted-note",
+      "status": "ours"
+    },
+    {
+      "selector": ".jpf-trap-surface",
+      "status": "ours",
+      "note": "Added to every dialog Homestead builds. Replaced [id^=\"profiles-\"][id$=\"-dialog\"] in TRAP_SURFACE_SELECTOR: two unqualified attribute selectors that walked the whole document on every keydown and focusin anywhere in Jellyfin. A class keeps the property that made the id pattern attractive — it travels with the element, so there is no lifecycle bookkeeping to get wrong."
+    },
+    {
+      "selector": ".listItem",
+      "status": "upstream",
+      "source": "src/apps/stable/routes/user/settings/index.tsx"
+    },
+    {
+      "selector": ".listItemBodyText",
+      "status": "upstream",
+      "source": "src/apps/stable/routes/user/settings/index.tsx"
+    },
+    {
+      "selector": ".osdControls",
+      "status": "upstream",
+      "source": "src/controllers/playback/video/index.html"
+    },
+    {
+      "selector": ".page.userPreferencesPage",
+      "status": "upstream",
+      "source": "src/apps/legacy/controllers/user/display/index.html",
+      "note": "also home, playback and controls"
+    },
+    {
+      "selector": ".selectContainer",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": ".upNextContainer",
+      "status": "upstream",
+      "source": "src/controllers/playback/video/index.html"
+    },
+    {
+      "selector": ".verticalSection",
+      "status": "upstream",
+      "source": "src/components/playbackSettings/playbackSettings.template.html"
+    },
+    {
+      "selector": ".verticalSection > div",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/settings/index.tsx",
+      "note": "1.1.1: the menu page sections"
+    },
+    {
+      "selector": ".videoOsdBottom",
+      "status": "upstream",
+      "source": "src/controllers/playback/video/index.html",
+      "note": "Playback detection in checkRoute. Also in src/styles/videoosd.scss."
+    },
+    {
+      "selector": "[data-id]",
+      "status": "generic"
+    },
+    {
+      "selector": "[id^=\"profiles-\"][id$=\"-dialog\"]",
+      "status": "ours",
+      "note": "Two unqualified attribute selectors. P3-3 replaces this with a tracked list."
+    },
+    {
+      "selector": "a",
+      "status": "generic"
+    },
+    {
+      "selector": "a[href]",
+      "status": "generic"
+    },
+    {
+      "selector": "a[role=\"button\"]",
+      "status": "generic"
+    },
+    {
+      "selector": "a[role=\"button\"]:not(#profiles-floating-bubble)",
+      "status": "generic"
+    },
+    {
+      "selector": "button",
+      "status": "generic"
+    },
+    {
+      "selector": "button:not(#profiles-floating-bubble)",
+      "status": "generic",
+      "note": "Geometric header fallback: any button except our own, so the bubble cannot anchor to itself."
+    },
+    {
+      "selector": "button[aria-controls=\"app-user-menu\"]",
+      "status": "upstream",
+      "source": "src/components/toolbar/AppUserMenu.tsx",
+      "note": "1.1.1: the MUI user button (checked on Jellyfin 12.4 on staging, 7 Dec)"
+    },
+    {
+      "selector": "div",
+      "status": "generic"
+    },
+    {
+      "selector": "form",
+      "status": "generic"
+    },
+    {
+      "selector": "h2",
+      "status": "generic"
+    },
+    {
+      "selector": "h2.username",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/userprofile.tsx"
+    },
+    {
+      "selector": "img",
+      "status": "generic"
+    },
+    {
+      "selector": "nav",
+      "status": "generic"
+    },
+    {
+      "selector": "span",
+      "status": "generic"
+    },
+    {
+      "selector": "ul",
+      "status": "generic"
+    },
+    {
+      "selector": ".headerSyncButton",
+      "status": "upstream",
+      "source": "src/scripts/libraryMenu.js",
+      "note": "The legacy header's SyncPlay button (headerSyncButton syncButton headerButton), hidden from a Restricted profile: joining a group is a change the guard refuses (ruling 7 Dec, 1.1.1)."
+    },
+    {
+      "selector": "button[aria-controls=\"app-sync-play-menu\"]",
+      "status": "upstream",
+      "source": "src/apps/modern/components/AppToolbar/SyncPlayButton.tsx",
+      "note": "The modern toolbar's SyncPlay IconButton, aria-controls = ID exported by menus/SyncPlayMenu.tsx ('app-sync-play-menu'). Hidden from a Restricted profile, as above."
+    },
+    {
+      "selector": "#je-native-tab-btn-recommendations",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/enhanced/native-tabs (OWN_ID_PREFIX 'je-native-tab-' + 'btn-' + id) and js/jellyseerr recommendations (nativeTabs.register('recommendations'))",
+      "note": "Seerr Recommendations (Discover) as a home tab."
+    },
+    {
+      "selector": "#je-native-tab-link-recommendations",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/enhanced/native-tabs ensureDiscoverable: the header-tray link when the tab is hidden (experimental layout)",
+      "note": "The Discover header button."
+    },
+    {
+      "selector": ".je-nav-recommendations-item",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr recommendations page: navMenuOption ... je-nav-recommendations-item",
+      "note": "Discover in the navigation drawer."
+    },
+    {
+      "selector": "#jellyseerr-search-icon",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr ui.updateJellyseerrIcon",
+      "note": "The Seerr toggle on the search page."
+    },
+    {
+      "selector": ".jellyseerr-section",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr search: the Seerr results section on #searchPage",
+      "note": "Seerr results in search, request buttons in them."
+    },
+    {
+      "selector": "[data-jellyseerr-section]",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr item details createSectionShell (verticalSection jellyseerr-details-section)",
+      "note": "Seerr rows on detail pages."
+    },
+    {
+      "selector": ".jellyseerr-discovery-section",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr/discovery createSectionContainer",
+      "note": "Seerr discovery rows (collection, person, genre, network)."
+    },
+    {
+      "selector": ".jellyseerr-request-button",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr (every request button: jellyseerr-request-button jellyseerr-button-request)",
+      "note": "Request buttons anywhere."
+    },
+    {
+      "selector": ".jellyseerr-button-group",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), js/jellyseerr split request button group",
+      "note": "Request buttons with a season or quality menu."
+    },
+    {
+      "selector": ".jellyfinEnhancedSection",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), the navigation drawer section (div.jellyfinEnhancedSection)",
+      "note": "Its panel and bookmarks, which '?' and the menu page don't open for a Restricted profile either."
+    },
+    {
+      "selector": "#jpf-admin-note",
+      "status": "ours",
+      "note": "1.1.1.1: the administrator line on the menu page, created by syncAdminNote."
+    },
+    {
+      "selector": "#myPreferencesMenuPage .listItem-border",
+      "status": "upstream",
+      "source": "src/apps/legacy/routes/user/settings/index.tsx",
+      "note": "1.1.2: every row of the menu page is a LinkButton with listItem-border; Jellyfin's own carry lnk*/btnLogout/selectServer/exitApp/clientSettings/downloadManager or #/dashboard, #/metadata, and anything else was added by a plugin (Jellyfin Enhanced's #jellyfinEnhancedUserPrefsLink)."
+    },
+    {
+      "selector": ".MuiDrawer-root",
+      "status": "runtime",
+      "note": "MUI Drawer, the modern layout's side menu (src/apps/modern/components/AppToolbar drawer); rendered into a portal on body when opened."
+    },
+    {
+      "selector": ".MuiDrawer-root .navMenuOption",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), every drawer link (navMenuOption lnkMediaFolder emby-button je-nav-*-item); Jellyfin's own drawer items in 12.4's modern layout are MUI list items, not navMenuOption",
+      "note": "1.1.2: plugin side-menu items."
+    },
+    {
+      "selector": ".navMenuOptionText",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), the drawer link label (sectionName navMenuOptionText)",
+      "note": "Its name, for Edit Profile."
+    },
+    {
+      "selector": ".sectionName",
+      "status": "plugin",
+      "source": "Jellyfin Enhanced 12.19.0.0 (as installed on staging, read from its embedded scripts), the drawer link label (sectionName navMenuOptionText)",
+      "note": "As above."
+    },
+    {
+      "selector": "#app-user-menu .MuiMenuItem-root",
+      "status": "runtime",
+      "note": "1.1.2.1: the user dropdown's items (MUI MenuItem in AppUserMenu.tsx; Jellyfin Enhanced adds #jellyfinEnhancedUserMenuLink there). Plugin items are told apart from Jellyfin's own by their address (JELLYFIN_DROPDOWN_HREF)."
+    },
+    {
+      "selector": ".material-icons",
+      "status": "generic",
+      "note": "An icon's ligature text, left out of an item's name (Material Icons, bundled by jellyfin-web and used by plugins)."
+    },
+    {
+      "selector": ".MuiListItemIcon-root",
+      "status": "runtime",
+      "note": "MUI ListItemIcon inside a dropdown item; its text is left out of the item's name."
+    },
+    {
+      "selector": "#app-user-menu .MuiMenu-list",
+      "status": "runtime",
+      "note": "1.1.2.2: the MUI MenuList inside AppUserMenu (src/components/toolbar/AppUserMenu.tsx); Switch profile is put at its top."
+    },
+    {
+      "selector": "#app-user-menu [role=\"menu\"]",
+      "status": "runtime",
+      "note": "The same list by its role, for a theme or build without the MuiMenu-list class."
+    },
+    {
+      "selector": ".MuiMenuItem-root:not(#jpf-dropdown-switch)",
+      "status": "runtime",
+      "note": "A MUI item of the dropdown other than ours, read (never changed) for its classes."
+    },
+    {
+      "selector": ".MuiListItemText-root",
+      "status": "runtime",
+      "note": "MUI ListItemText inside a dropdown item, read for its classes."
+    },
+    {
+      "selector": ".MuiTypography-root",
+      "status": "runtime",
+      "note": "MUI Typography inside ListItemText, read for its classes."
+    },
+    {
+      "selector": ".MuiButton-endIcon",
+      "status": "upstream",
+      "source": "src/apps/modern/components/AppToolbar/userViews/UserViewNav.tsx",
+      "note": "1.1.5: the More button's arrow (MUI Button endIcon), left out of an item's name."
+    },
+    {
+      "selector": ".MuiButton-startIcon",
+      "status": "upstream",
+      "source": "src/apps/modern/components/AppToolbar/userViews/UserViewNav.tsx",
+      "note": "1.1.5: the header links' icons (MUI Button startIcon), left out of an item's name."
+    },
+    {
+      "selector": ".MuiDrawer-paper ul.MuiList-root",
+      "status": "upstream",
+      "source": "src/apps/modern/components/drawers/MainDrawerContent.tsx",
+      "note": "1.1.5 (review round 2): the side menu's list (Home, Favorites, menu links, libraries). Custom Tabs appends cloned list items here."
+    },
+    {
+      "selector": ".emby-tabs-slider .emby-tab-button",
+      "status": "upstream",
+      "source": "src/elements/emby-tabs/emby-tabs.js",
+      "note": "1.1.5 (review round 2): the home page's tabs (maintabsmanager); data-index 0 and 1 are Jellyfin's, Custom Tabs adds 2 and up."
+    },
+    {
+      "selector": "header.MuiAppBar-root .MuiToolbar-root .MuiStack-root",
+      "status": "upstream",
+      "source": "src/apps/modern/components/AppToolbar/index.tsx",
+      "note": "1.1.5 (review round 2): the modern header's nav Stack that holds UserViewNav (Favorites, menu links, libraries, More). Custom Tabs appends its cloned tab links here."
+    },
+    {
+      "selector": "svg",
+      "status": "generic",
+      "note": "1.1.5: any icon drawn as SVG inside a header or side-menu item, left out of its name."
+    }
+  ]
+}

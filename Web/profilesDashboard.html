@@ -1,0 +1,2691 @@
+<div id="profilesConfigurationPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="libraryloading,embyrouter,selectmenu,dialogHelper">
+<style>
+    /* Tints of the active theme's accent, with the colours this page shipped
+       with as the floor. See the matching block in profiles.js for why
+       --accent is read rather than a jellyfin-web token: there is no token,
+       only a convention every theme follows. */
+    #profilesConfigurationPage {
+        --jpf-accent: var(--accent, #00a4dc);
+        --jpf-accent-a12: rgba(0, 164, 220, 0.12);
+        --jpf-accent-a35: rgba(0, 164, 220, 0.35);
+    }
+    @supports (color: color-mix(in srgb, red 50%, transparent)) {
+        #profilesConfigurationPage {
+            --jpf-accent-a12: color-mix(in srgb, var(--jpf-accent) 12%, transparent);
+            --jpf-accent-a35: color-mix(in srgb, var(--jpf-accent) 35%, transparent);
+        }
+    }
+
+    /* Five unrelated jobs — limits, pictures, accounts, history, the panic switch —
+       used to be one column five screens tall, so finding any of them meant
+       scrolling past the other four. */
+    #profilesConfigurationPage .jpf-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin: 0 0 2em 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    /* Every other control on this page is is="emby-button" and inherits Jellyfin's
+       styling. These are plain buttons, so everything the user agent would otherwise
+       supply has to be turned off by hand — including the border and background that
+       made them read as five little white chips. */
+    #profilesConfigurationPage .jpf-tab {
+        -webkit-appearance: none;
+        appearance: none;
+        background: none;
+        background-color: transparent;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        border-radius: 0;
+        box-shadow: none;
+        margin: 0 0 -1px 0;
+        padding: 0.7em 1.15em;
+        font-family: inherit;
+        font-size: 1.05em;
+        font-weight: 500;
+        line-height: 1.4;
+        color: inherit;
+        opacity: 0.55;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+    #profilesConfigurationPage .jpf-tab:hover {
+        opacity: 1;
+    }
+    #profilesConfigurationPage .jpf-tab.is-active {
+        opacity: 1;
+        font-weight: 600;
+        border-bottom-color: var(--jpf-accent);
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #profilesConfigurationPage .jpf-tab {
+            transition: none;
+        }
+    }
+    #profilesConfigurationPage .jpf-tab:focus-visible {
+        outline: 2px solid var(--jpf-accent);
+        outline-offset: -2px;
+    }
+    /* Stated rather than left to the user agent: this page sets display on plenty of
+       its own containers, and one of them inheriting past [hidden] would show two
+       tabs at once. */
+    #profilesConfigurationPage .jpf-tab-panel[hidden] {
+        display: none;
+    }
+    /* Each section still carries the 3em that separated it from the one above, which
+       is now a gap at the top of a tab. */
+    #profilesConfigurationPage .jpf-tab-panel > .sectionTitleContainer:first-child {
+        margin-top: 0 !important;
+    }
+
+    /* The number box beside each account, in the Accounts table.
+       It carried six stacked !important declarations inline, which is what you
+       write when you have lost an argument with a stylesheet you cannot see. The
+       opponent is emby-input: `is="emby-input"` upgrades the element and
+       jellyfin-web's own rules then set width, height, padding and margin. An
+       id-scoped selector outranks all of them on specificity alone, so none of
+       the !importants were ever doing work that this rule does not do — and
+       leaving them meant the next person could not override the box at all. */
+    #profilesConfigurationPage .user-limit-input {
+        width: 60px;
+        height: 28px;
+        padding: 2px 6px;
+        font-size: 0.85rem;
+        margin: 0;
+        box-sizing: border-box;
+    }
+
+    /* Audit log controls. Classes rather than inline style attributes: this page
+       had 112 of those and they are being retired, not added to. */
+    #profilesConfigurationPage .jpf-audit-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 12px;
+        margin-bottom: 1em;
+    }
+    #profilesConfigurationPage .jpf-audit-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+    #profilesConfigurationPage .jpf-audit-field label {
+        font-size: 0.8rem;
+        opacity: 0.7;
+    }
+    #profilesConfigurationPage .jpf-audit-field input {
+        margin: 0;
+        box-sizing: border-box;
+    }
+    #profilesConfigurationPage .jpf-audit-filter input { width: 220px; }
+    #profilesConfigurationPage .jpf-audit-count {
+        font-size: 0.85rem;
+        opacity: 0.7;
+        margin-bottom: 1em;
+    }
+    #profilesConfigurationPage .jpf-audit-row {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        padding: 12px 15px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    /* space-between distributes nothing once the row is narrow, which ran the
+       timestamp straight into the address: "12:09:28 PMIP: 127.0.0.1". */
+    #profilesConfigurationPage .jpf-audit-meta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 4px 16px;
+        font-size: 0.85rem;
+        opacity: 0.5;
+        margin-bottom: 4px;
+    }
+    #profilesConfigurationPage .jpf-audit-what { font-size: 0.95rem; color: #fff; }
+    #profilesConfigurationPage .jpf-audit-where {
+        font-size: 0.85rem;
+        opacity: 0.7;
+        margin-top: 2px;
+    }
+
+    #profilesConfigurationPage .jpf-session-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        width: 100%;
+        /* 1.1.22: the padding inside the width (the right-hand buttons ran past the list's edge). */
+        box-sizing: border-box;
+        padding: 12px 15px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    #profilesConfigurationPage .jpf-session-main { flex: 1 1 260px; min-width: 0; }
+    #profilesConfigurationPage .jpf-session-who { font-size: 0.95rem; color: #fff; }
+    #profilesConfigurationPage .jpf-session-where {
+        font-size: 0.85rem;
+        opacity: 0.7;
+        margin-top: 2px;
+    }
+    #profilesConfigurationPage .jpf-session-tag {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: var(--jpf-accent-a12);
+        opacity: 0.9;
+    }
+    #profilesConfigurationPage .jpf-backup-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 1em;
+    }
+
+    /* == A vocabulary for this page ==========================================
+       This file carried 132 inline style attributes across 55 distinct values,
+       most of them variations on the same handful of ideas: a notice box, a
+       small status line, a spacing tweak. Five of the boxes were amber and no
+       two of them were the same amber.
+
+       They are consolidated rather than transcribed. Turning 55 values into 55
+       single-use classes would move the problem into the stylesheet and make it
+       harder to read; what follows is the set the page actually needed. Where a
+       colour has shifted slightly, that is the consolidation doing its job.
+
+       Note on display:none. The boxes below are shown and hidden from script by
+       assigning to style.display, which is inline and therefore beats these
+       rules in the cascade either way. Nothing in this page sets
+       style.display = '' (checked), which is the one pattern that would break
+       against a class-supplied `display: none`. */
+
+    #profilesConfigurationPage .jpf-hidden { display: none; }
+
+    /* Notice boxes. One shape, four meanings. */
+    #profilesConfigurationPage .jpf-note {
+        border: 1px solid var(--jpf-accent-a35);
+        background: var(--jpf-accent-a12);
+        border-radius: 6px;
+        padding: 14px 18px;
+        margin-bottom: 2em;
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+    #profilesConfigurationPage .jpf-note-warn {
+        background: rgba(245, 159, 0, 0.12);
+        border-color: rgba(245, 159, 0, 0.35);
+        color: #ffc078;
+    }
+    #profilesConfigurationPage .jpf-note-error {
+        background: rgba(230, 73, 128, 0.12);
+        border-color: rgba(230, 73, 128, 0.35);
+        color: #ff6b6b;
+    }
+    #profilesConfigurationPage .jpf-note-ok {
+        background: rgba(81, 207, 102, 0.12);
+        border-color: rgba(81, 207, 102, 0.35);
+        color: #51cf66;
+    }
+    /* Quieter than .jpf-note-warn: used where the box is advisory rather than a
+       problem, such as the beta channel notice. */
+    #profilesConfigurationPage .jpf-note-soft {
+        background: rgba(245, 159, 0, 0.10);
+        border-color: rgba(245, 159, 0, 0.35);
+        margin-bottom: 1.5em;
+        padding: 12px 18px;
+        font-size: 0.92rem;
+    }
+
+    /* The inset panel inside a notice that carries the raw reason. */
+    #profilesConfigurationPage .jpf-note-detail {
+        margin-top: 10px;
+        padding: 10px 12px;
+        background: rgba(0, 0, 0, 0.25);
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+    #profilesConfigurationPage .jpf-note-title {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 700;
+    }
+
+    /* Small status lines under a control. */
+    #profilesConfigurationPage .jpf-status {
+        font-size: 0.88rem;
+        font-weight: 600;
+        margin-top: 8px;
+    }
+    #profilesConfigurationPage .jpf-status-quiet {
+        font-weight: 400;
+        opacity: 0.75;
+    }
+    #profilesConfigurationPage .jpf-status-error {
+        color: #ff6b6b;
+        line-height: 1.6;
+    }
+    #profilesConfigurationPage .jpf-subtle {
+        font-size: 0.9rem;
+        opacity: 0.85;
+    }
+
+    #profilesConfigurationPage .jpf-pill {
+        font-size: 0.85em;
+        font-weight: 600;
+        opacity: 0.8;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 3px 10px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    #profilesConfigurationPage .jpf-narrow { max-width: 280px; }
+    #profilesConfigurationPage .jpf-form-narrow { max-width: 520px; }
+    #profilesConfigurationPage .jpf-scroll-list {
+        max-height: 300px;
+        overflow-y: auto;
+        background: rgba(0, 0, 0, 0.15);
+    }
+
+    /* Spacing. Named for the rhythm of the page rather than for their values,
+       so changing the rhythm is one edit. */
+    #profilesConfigurationPage .jpf-section { margin-top: 3em; }
+    #profilesConfigurationPage .jpf-lede { margin-bottom: 1em; }
+    /* A heading that opens a new group of settings inside one form. */
+    #profilesConfigurationPage .jpf-subhead { margin-top: 1.5em; }
+    #profilesConfigurationPage .jpf-block-end { margin-bottom: 3em; }
+
+    /* The rest of the vocabulary. Layout that belongs to one element still gets
+       a name -- .jpf-avatar-grid says what it is, where a repeated
+       grid-template-columns in the markup said only how. */
+    #profilesConfigurationPage .jpf-sublist { margin: 6px 0 0 0; padding-left: 20px; }
+    #profilesConfigurationPage .jpf-label-block { display: block; margin-bottom: 6px; }
+    #profilesConfigurationPage .jpf-quiet { opacity: 0.85; }
+    #profilesConfigurationPage .jpf-result { font-size: 0.88rem; }
+    #profilesConfigurationPage .jpf-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    #profilesConfigurationPage .jpf-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    /* the Library pictures tab. Tiles are 16:9, as Jellyfin draws library pictures. */
+    #profilesConfigurationPage .jpf-libart-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+        margin: 0.6em 0 2em;
+    }
+    #profilesConfigurationPage .jpf-libart-tile img {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.06);
+        display: block;
+    }
+    #profilesConfigurationPage .jpf-libart-tile .fieldDescription { margin: 0.35em 0; }
+    #profilesConfigurationPage .jpf-libart-actions { margin: 1em 0; }
+    #profilesConfigurationPage .jpf-avatar-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        gap: 14px;
+        margin-bottom: 3em;
+    }
+    /* The two coloured badges on the version chip: one for a build that will not
+       run, one for a build that is merely out of date. */
+    #profilesConfigurationPage .jpf-badge-bad { background: #d23f3f; color: #fff; }
+    #profilesConfigurationPage .jpf-badge-stale { background: #f59f00; color: #1a1a1a; }
+    #profilesConfigurationPage .jpf-btn-quiet {
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.75);
+    }
+    #profilesConfigurationPage .jpf-link-warn { color: #ffc078; text-decoration: underline; }
+
+    /* Classes for the rows this page builds in script. Only the repeated ones:
+       a structural style that appears once, inside the template of the row it
+       belongs to, is clearer where it is than behind a name used nowhere else. */
+    #profilesConfigurationPage .jpf-list-pad { padding: 15px; }
+    #profilesConfigurationPage .jpf-error { color: #ff6b6b; }
+    #profilesConfigurationPage .jpf-dim { opacity: 0.8; }
+    #profilesConfigurationPage .jpf-divider { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    #profilesConfigurationPage .jpf-grow { flex: 1; min-width: 0; }
+
+    /* Spacing that appears more than once. Named for the step rather than the
+       pixel count, so the rhythm of the page is one edit rather than a search. */
+    #profilesConfigurationPage .jpf-mt-1 { margin-top: 8px; }
+    #profilesConfigurationPage .jpf-mt-2 { margin-top: 12px; }
+    #profilesConfigurationPage .jpf-mt-3 { margin-top: 14px; }
+    #profilesConfigurationPage .jpf-mb-0 { margin-bottom: 4px; }
+    #profilesConfigurationPage .jpf-mb-1 { margin-bottom: 8px; }
+    #profilesConfigurationPage .jpf-mb-2 { margin-bottom: 10px; }
+    /* A notice box that is a single line of text does not need the full padding. */
+    #profilesConfigurationPage .jpf-note-tight { padding: 12px 18px; }
+</style>
+    <div data-role="content">
+        <div class="content-primary">
+            <!-- Installed or updated while Jellyfin was running. The pipeline hook can only
+                 be added at startup, so this build is not serving anything yet — while the
+                 previous build usually still is, which is why the switcher keeps working.
+                 Nothing is wrong with the file or its permissions, so this must not be the
+                 failure banner (issue #25). -->
+            <div class="jpf-hidden jpf-note jpf-note-warn" id="restartRequiredContainer">
+                <strong class="jpf-note-title">↻ Restart Jellyfin to finish updating Homestead</strong>
+                Homestead has been installed or updated since Jellyfin started. The new version cannot
+                serve the client script until the server restarts — until then the previous version
+                keeps running, so profiles will still work.
+                <!-- Filled in from the mechanism's runningVersion / newestInstalledVersion. The
+                     banner used to assert a restart was needed and stop there, which the reader
+                     had no way to check: someone who has already restarted, or who pressed
+                     Jellyfin's Restart button on a Docker image where it does not restart the
+                     process, sees the same words either way. Two numbers can be checked. -->
+                <div class="jpf-hidden jpf-status" id="restartVersions"></div>
+                <div class="jpf-note-detail">
+                    <strong>On Docker, restart the container.</strong> Jellyfin's own <em>Restart</em>
+                    button does not restart the process on most container images, so the notice stays
+                    until the container comes back.
+                </div>
+            </div>
+            <!-- Shown when the settings could not be read. Save is refused while it is up,
+                 because the form is showing defaults and a save would write them. -->
+            <div class="jpf-hidden jpf-note jpf-note-error" id="configLoadError" role="alert">
+                <strong>Couldn't load the settings. Nothing can be saved until they load.</strong>
+                <div>
+                    <button type="button" is="emby-button" class="raised" id="configLoadRetry">Try again</button>
+                </div>
+            </div>
+            <div class="jpf-hidden jpf-note jpf-note-error" id="injectionWarningContainer">
+                <strong class="jpf-note-title" style="color:#ff8787;">⚠️ Client Script Auto-Injection Failed</strong>
+                <span id="injectionFailureHeadline">Homestead serves its client script live, and it is not reaching
+                the page. Without it, the "Who's Watching?" profile gate and switcher will not load.
+                index.html is not involved, so there is nothing to change on disk.</span>
+                <div class="jpf-hidden jpf-note-detail" id="injectionFailureReason"></div>
+                <div class="jpf-mt-3">
+                    <button type="button" is="emby-button" class="raised retryInjectionBtn jpf-badge-bad">Re-check Now</button>
+                    <span class="retryInjectionStatus jpf-subtle" style="margin-left:10px;"></span>
+                </div>
+            </div>
+
+            <div class="jpf-hidden jpf-note jpf-note-warn jpf-note-tight" id="betaNoticeContainer">
+                <strong>🧪 You are running a pre-release build.</strong>
+                <span style="opacity:0.9;">Features may change and bugs are more likely than in a stable release. If something looks wrong, please
+                <a class="jpf-link-warn" href="https://github.com/Starker3/Homestead/issues" target="_blank" rel="noopener noreferrer">open an issue on GitHub</a>.</span>
+            </div>
+
+            <div class="jpf-hidden jpf-note jpf-note-ok jpf-note-tight" id="injectionOkContainer">
+                <strong>✅ Client script is installed and up to date.</strong>
+                <span class="jpf-quiet">The profile switcher will load for all users.</span>
+            </div>
+
+            <!-- Above the tabs on purpose: the banners above this line report whether the
+                 plugin is working at all, and must not be hidden behind a tab nobody has
+                 a reason to open. -->
+            <div class="jpf-tabs" role="tablist" aria-label="Homestead settings sections">
+                <button type="button" class="jpf-tab" role="tab" data-tab="general" aria-controls="jpfPanelGeneral">General</button>
+                <button type="button" class="jpf-tab" role="tab" data-tab="avatars" aria-controls="jpfPanelAvatars">Avatars</button>
+                <button type="button" class="jpf-tab" role="tab" data-tab="libraryart" aria-controls="jpfPanelLibraryArt">Library pictures</button>
+                <button type="button" class="jpf-tab" role="tab" data-tab="accounts" aria-controls="jpfPanelAccounts">Accounts</button>
+                <button type="button" class="jpf-tab" role="tab" data-tab="activity" aria-controls="jpfPanelActivity">Activity</button>
+                <button type="button" class="jpf-tab" role="tab" data-tab="advanced" aria-controls="jpfPanelAdvanced">Advanced</button>
+            </div>
+
+            <div class="jpf-tab-panel" id="jpfPanelGeneral" data-panel="general" role="tabpanel" hidden>
+            <form id="profilesConfigurationForm">
+                <div class="sectionTitleContainer jpf-row">
+                    <h2 class="sectionTitle">Homestead Settings</h2>
+                    <!-- Filled in from the server's own version; no hardcoded literal to go stale. -->
+                    <span class="jpf-pill" id="pluginVersionBadge">…</span>
+                </div>
+
+                <div class="jpf-note">
+                    <strong class="jpf-label-block">&#9432;&nbsp; Where to manage profiles</strong>
+                    Profiles are managed from the Jellyfin home screen — look for the
+                    <strong>Switch Profile</strong> button in the top bar. This page sets the
+                    server-wide limits.
+                </div>
+                
+                <div class="inputContainer">
+                    <label class="inputLabel" for="maxProfiles">Maximum Profiles Per User</label>
+                    <input is="emby-input" type="number" id="maxProfiles" min="1" max="20" required />
+                    <div class="fieldDescription">Default 5.</div>
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="allowLanPinBypass" />
+                        <span>Allow households to skip a profile PIN on the local network</span>
+                    </label>
+                    <div class="fieldDescription">Only turn this on if Jellyfin's Known proxies is set for your reverse proxy; otherwise people outside your home count as local.</div>
+                </div>
+
+                <h3 class="checkboxListLabel jpf-subhead">Switcher defaults</h3>
+                <div class="fieldDescription jpf-lede">
+                    What new accounts get. Anyone who picks their own setting keeps it.
+                </div>
+
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="defaultAskOnStartup" />
+                        <span>Ask "Who's watching?" on startup</span>
+                    </label>
+                    <div class="fieldDescription">Shown once when the app opens.</div>
+                </div>
+
+                <h3 class="checkboxListLabel jpf-subhead">Look</h3>
+                <div class="checkboxContainer checkboxContainer-withDescription">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="alwaysStarkfinLook" />
+                        <span>Always use the Starkfin look</span>
+                    </label>
+                    <div class="fieldDescription">When off, Homestead's screens match each person's Jellyfin theme.</div>
+                </div>
+
+                <h3 class="checkboxListLabel jpf-subhead">Restricted profiles and plugins</h3>
+                <div class="fieldDescription jpf-lede">
+                    A Restricted profile can see what every plugin shows, but can't change anything through a plugin unless you allow it here. A plugin installed later starts off. Saved as you change it.
+                </div>
+                <div id="restrictedPluginsList" class="jpf-restricted-plugins"></div>
+                <div id="restrictedMayRequestRow" class="checkboxContainer checkboxContainer-withDescription" hidden="hidden">
+                    <label>
+                        <input is="emby-checkbox" type="checkbox" id="restrictedMayRequest" />
+                        <span>Restricted profiles can request through Seerr</span>
+                    </label>
+                    <div class="fieldDescription" id="restrictedMayRequestNote">Off: requesting stays hidden from Restricted profiles. On: the Starkfin apps let a Restricted profile request titles within its age rating; nothing else it does through Jellyfin Enhanced is allowed, and the web still hides Seerr from it. Consider turning off auto-approve for the children's Seerr users, so every request waits for a parent. Saved as you change it.</div>
+                </div>
+
+                <div class="buttonContainer">
+                    <button is="emby-button" type="submit" class="raised button-submit block">Save profile &amp; switcher settings</button>
+                </div>
+            </form>
+            </div><!-- /general -->
+
+            <!-- Homestead: the "TVs & Apps" tab (PIN sign-in on any app,
+                 profiles on sign-in screens, Quick Connect skip) is removed. -->
+
+            <div class="jpf-tab-panel" id="jpfPanelAvatars" data-panel="avatars" role="tabpanel" hidden>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Avatar Library</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Pictures anyone on this server can pick as their profile picture. On a TV this is the only way to set one.
+            </div>
+
+            <div class="jpf-hidden jpf-note jpf-note-soft" id="avatarMissingWarning">
+                <!-- Filled in when a profile or library entry points at a file that is gone -->
+            </div>
+
+            <div class="checkboxContainer checkboxContainer-withDescription">
+                <label>
+                    <input is="emby-checkbox" type="checkbox" id="enableStarterAvatars" />
+                    <span>Include Starkfin's built-in avatars</span>
+                </label>
+                <div class="fieldDescription">
+                    Cartoon pictures, the same as in the Starkfin apps.
+                </div>
+            </div>
+            <div class="checkboxContainer checkboxContainer-withDescription">
+                <label>
+                    <input is="emby-checkbox" type="checkbox" id="disallowCustomAvatars" />
+                    <span>Only allow avatars from this library</span>
+                </label>
+                <div class="fieldDescription">
+                    Users pick from this set instead of uploading. Existing pictures are unchanged.
+                </div>
+            </div>
+
+            <div class="selectContainer">
+                <select is="emby-select" id="profileImageQuality" label="Picture quality">
+                    <option value="standard">Standard — 512 px, up to 2 MB</option>
+                    <option value="high">High — 1024 px, up to 4 MB</option>
+                    <option value="maximum">Maximum — 2048 px, up to 8 MB</option>
+                </select>
+                <div class="fieldDescription">
+                    Sharper on big screens, more disk. Applies to new pictures.
+                </div>
+            </div>
+
+            <div style="margin: 1em 0;">
+                <button is="emby-button" type="button" id="avatarUploadBtn" class="raised jpf-narrow">Upload avatars</button>
+                <input class="jpf-hidden" type="file" id="avatarUploadInput" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" />
+                <button is="emby-button" type="button" id="avatarFolderBtn" class="raised jpf-narrow" style="margin-left:8px;">Upload a folder</button>
+                <input class="jpf-hidden" type="file" id="avatarFolderInput" webkitdirectory directory multiple />
+                <div class="fieldDescription">JPEG, PNG, WebP or GIF. Squared and resized automatically.</div>
+                <div class="inputContainer jpf-form-narrow" style="margin-top:1em;">
+                    <label class="inputLabel" for="avatarScanPath">Or import a folder from the server</label>
+                    <input is="emby-input" type="text" id="avatarScanPath" placeholder="/config/avatars" />
+                    <div class="fieldDescription">A path on the server, not on this computer. Pictures are copied in.</div>
+                </div>
+                <button is="emby-button" type="button" id="avatarScanBtn" class="raised jpf-narrow">Import from folder</button>
+
+                <div class="jpf-hidden jpf-status jpf-status-quiet" id="avatarUploadStatus"></div>
+                <div class="jpf-hidden jpf-status jpf-status-error" id="avatarUploadError"></div>
+            </div>
+
+            <div class="jpf-avatar-grid" id="avatarLibraryGrid">
+                <!-- Library avatars rendered here -->
+            </div>
+            </div><!-- /avatars -->
+
+            <!-- the safe library pictures age-limited profiles see. -->
+            <div class="jpf-tab-panel" id="jpfPanelLibraryArt" data-panel="libraryart" role="tabpanel" hidden>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Library pictures</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Jellyfin draws a library's picture from what is inside it, so it can show a title a child can't open. Profiles with an age limit or tag limits see a picture made only from a title they may open, with the library's name on it. When nothing suitable is found they see the library's name. Adults, and accounts limited only by which libraries they see, keep Jellyfin's picture.
+            </div>
+            <div class="jpf-libart-actions">
+                <button is="emby-button" type="button" id="libraryArtRegenerateAll" class="raised jpf-narrow">Remake all pictures</button>
+                <div class="fieldDescription">Pictures are also remade after each library scan when one is missing, more than 7 days old, or no longer suitable.</div>
+            </div>
+            <div id="libraryArtList">
+                <!-- Filled in by renderLibraryArt -->
+            </div>
+            </div><!-- /libraryart -->
+
+            <div class="jpf-tab-panel" id="jpfPanelAdvanced" data-panel="advanced" role="tabpanel" hidden>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Client Script</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Homestead serves its script to the web client as each page is loaded. Jellyfin's index.html is never changed.
+            </div>
+
+            <div class="selectContainer">
+                <div class="fieldDescription jpf-mt-1" id="middlewareStatusLine"></div>
+            </div>
+
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Backup</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Export writes a copy of every profile, PIN and avatar record. Import shows what it would change before it changes anything, and saves a dated copy of the current configuration first (in <code>homestead-backups</code>, next to the plugin's configuration file). <strong>The file contains PIN hashes</strong>, so keep it somewhere safe.
+            </div>
+            <div class="jpf-backup-row">
+                <button is="emby-button" type="button" id="exportConfigBtn" class="raised">
+                    <span>Export configuration</span>
+                </button>
+                <button is="emby-button" type="button" id="importConfigBtn" class="raised">
+                    <span>Import configuration</span>
+                </button>
+                <input type="file" id="importConfigFile" accept="application/json,.json" hidden />
+            </div>
+            <div class="jpf-result" id="backupResult" style="margin-bottom:2em;"></div>
+            <h3 class="checkboxListLabel jpf-subhead">Saved copies</h3>
+            <div class="fieldDescription jpf-lede">
+                Homestead saves a dated copy of the configuration before every import or restore, and keeps the newest 10. Restore shows what it would change before it changes anything, and saves a copy of the configuration as it is now first.
+            </div>
+            <div class="paperList jpf-mt-2" id="backupCopiesList"></div>
+            <h3 class="checkboxListLabel jpf-subhead">Retired profiles</h3>
+            <div class="fieldDescription jpf-lede">
+                A profile is retired when an import or a clean-up removes it while its Jellyfin account stays. Its account is turned off and it can't sign in. Bring back turns the account on again and makes it a profile of its household again; its old sign-ins stay ended, so it is opened from its household as usual.
+            </div>
+            <div class="paperList jpf-mt-2" id="retiredProfilesList"></div>
+            <div class="jpf-result jpf-mt-2 jpf-block-end" id="retiredResult"></div>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Emergency Disable Code</h2>
+            </div>
+            <div class="jpf-note jpf-note-soft" style="padding:14px 18px;font-size:0.94rem;">
+                <strong class="jpf-label-block">&#9888;&nbsp; Read this before turning it on</strong>
+                Entering this code turns Homestead's profile screen off in every web browser, for every account on this server, until Jellyfin restarts. The Starkfin apps and the limits Homestead sets on the server keep working.
+                <br><br>
+                <strong>The cost:</strong> anyone with the code can skip the profile prompt on a device that is
+                already signed in. On a TV left on the main account, that means the main account's library.
+                Other profiles still need their PIN, and parental controls are unaffected.
+                <br><br>
+                No password is asked for, so make it long.
+            </div>
+
+            <div id="panicStatusLine" class="fieldDescription jpf-lede">…</div>
+
+            <div class="inputContainer">
+                <label class="inputLabel" for="panicCodeInput">Emergency disable code</label>
+                <input is="emby-input" type="text" id="panicCodeInput" autocomplete="off" placeholder="At least 10 characters" />
+                <div class="fieldDescription">
+                    Save blank to turn it off. The code cannot be shown again, so write it down somewhere off this server.
+                </div>
+            </div>
+            <div class="jpf-block-end">
+                <button is="emby-button" type="button" id="savePanicCode" class="raised block jpf-narrow">Save code</button>
+                <div class="jpf-hidden jpf-status" id="panicCodeResult"></div>
+            </div>
+            </div><!-- /advanced -->
+
+            <div class="jpf-tab-panel" id="jpfPanelAccounts" data-panel="accounts" role="tabpanel" hidden>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Accounts &amp; Profiles</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Every main account, and the profiles under it. Administrators can reset any PIN.
+            </div>
+            <div class="fieldDescription jpf-lede" id="adminNoProfilesNote">
+                <strong>Administrator accounts can't have profiles.</strong> Sign in with the account that will be the household's main account. A profile is entered by switching from its main account, so an administrator's rights would pass to its profiles; Homestead refuses Add profile for an administrator, as the Starkfin apps do. An administrator that already has profiles keeps them.
+            </div>
+            <div class="paperList jpf-block-end" id="masterUsersList">
+                <!-- Master accounts, each with its sub-profiles nested inside -->
+            </div>
+            <div class="sectionTitleContainer" style="margin-top: 2em;">
+                <h2 class="sectionTitle">Orphaned Profiles</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Records left behind when a profile is deleted through Jellyfin instead of Homestead. They still count against a household's profile limit. Scanning changes nothing.
+            </div>
+            <button is="emby-button" type="button" id="scanOrphansBtn" class="raised">
+                <span>Scan for orphans</span>
+            </button>
+            <div class="jpf-result jpf-mt-2" id="orphansResult"></div>
+
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Signed-in Devices</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                Every live session, with the household each sub-profile belongs to.
+            </div>
+            <button is="emby-button" type="button" id="refreshSessionsBtn" class="raised">
+                <span>Refresh</span>
+            </button>
+            <div class="paperList jpf-block-end jpf-mt-2" id="profileSessionsList"></div>
+            </div><!-- /accounts -->
+
+            <div class="jpf-tab-panel" id="jpfPanelActivity" data-panel="activity" role="tabpanel" hidden>
+            <div class="sectionTitleContainer jpf-section">
+                <h2 class="sectionTitle">Profile Switch Audit Logs</h2>
+            </div>
+            <div class="fieldDescription jpf-lede">
+                The 1,000 most recent profile switches on this server.
+            </div>
+            <div class="jpf-audit-controls">
+                <div class="jpf-audit-field jpf-audit-filter">
+                    <label for="auditFilter">Account or profile</label>
+                    <input is="emby-input" type="search" id="auditFilter" placeholder="Any name" />
+                </div>
+                <div class="jpf-audit-field">
+                    <label for="auditFrom">From</label>
+                    <input is="emby-input" type="date" id="auditFrom" />
+                </div>
+                <div class="jpf-audit-field">
+                    <label for="auditTo">To</label>
+                    <input is="emby-input" type="date" id="auditTo" />
+                </div>
+                <button is="emby-button" type="button" id="auditClear" class="raised">
+                    <span>Clear</span>
+                </button>
+                <button is="emby-button" type="button" id="auditDownload" class="raised">
+                    <span>Download JSON</span>
+                </button>
+            </div>
+            <div class="jpf-audit-count" id="auditCount"></div>
+            <div class="paperList jpf-block-end jpf-scroll-list" id="auditLogsList">
+                <!-- Audit logs dynamically loaded here -->
+            </div>
+            </div><!-- /activity -->
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function () {
+            const pluginId = "68bb3508-b0de-4bd6-891d-af10bcb96bbf";
+
+            // Every value this page renders came from the server, and a lot of it came to the
+            // server from a request header somebody else wrote: a device name, a client
+            // name, a profile name typed by any account holder. This page runs with the
+            // administrator's token, so an unescaped one of those is script running as the
+            // administrator. Escape anything that is not a literal written in this file.
+            /// Asks, and resolves only on OK; Cancel leaves it pending, so what hangs off it
+            /// just never runs.
+            ///
+            /// Dashboard.confirm is confirm(message, title, callback) and returns nothing
+            /// (jellyfin-web, src/utils/dashboard.js, 10.11 and master alike). Every button here
+            /// used to chain .then on it: the dialog appeared, the chain threw behind it, and OK
+            /// did nothing. Reset PIN, signing a device out and importing a backup all looked
+            /// like they worked and didn't.
+            function askFirst(message, title) {
+                return new Promise(function (resolve) {
+                    Dashboard.confirm(message, title, function (confirmed) {
+                        if (confirmed) resolve();
+                    });
+                });
+            }
+
+            // 1.1.12: a server error body as the sentence to show (a JSON string, or {error, message}).
+            function serverText(text) {
+                const s = String(text === null || text === undefined ? '' : text).trim();
+                if (s.length >= 2 && s.charAt(0) === '"' && s.charAt(s.length - 1) === '"') {
+                    try { const v = JSON.parse(s); if (typeof v === 'string') return v; } catch (e) { /* not JSON */ }
+                }
+                if (s.charAt(0) === '{') {
+                    try {
+                        const o = JSON.parse(s);
+                        const m = o && (o.message || o.Message || o.detail || o.title);
+                        if (typeof m === 'string') return m;
+                    } catch (e) { /* not JSON */ }
+                }
+                return s;
+            }
+
+            function escapeHtml(str) {
+                if (str === null || str === undefined) return '';
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#039;");
+            }
+
+            // Which tab was open is remembered per browser, because an administrator who
+            // is working through the account list does not want to land on Settings every
+            // time they come back to the page.
+            function initTabs(page) {
+                const tabs = Array.prototype.slice.call(page.querySelectorAll('.jpf-tab'));
+                const panels = Array.prototype.slice.call(page.querySelectorAll('.jpf-tab-panel'));
+                if (!tabs.length || !panels.length) return;
+
+                const names = tabs.map(function (t) { return t.getAttribute('data-tab'); });
+
+                function show(name) {
+                    tabs.forEach(function (t) {
+                        const on = t.getAttribute('data-tab') === name;
+                        t.classList.toggle('is-active', on);
+                        t.setAttribute('aria-selected', on ? 'true' : 'false');
+                        // Roving tabindex: Tab reaches the strip once, then arrow keys move
+                        // within it. Five stops before the first field is a lot of tabbing.
+                        t.setAttribute('tabindex', on ? '0' : '-1');
+                    });
+                    panels.forEach(function (p) {
+                        p.hidden = p.getAttribute('data-panel') !== name;
+                    });
+                    try { localStorage.setItem('homestead-admin-tab', name); } catch (e) { /* private mode */ }
+                }
+
+                if (!page.dataset.tabsBound) {
+                    page.dataset.tabsBound = '1';
+                    tabs.forEach(function (t, i) {
+                        t.addEventListener('click', function () { show(t.getAttribute('data-tab')); });
+                        t.addEventListener('keydown', function (e) {
+                            let next = -1;
+                            if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+                            if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+                            if (e.key === 'Home') next = 0;
+                            if (e.key === 'End') next = tabs.length - 1;
+                            if (next < 0) return;
+                            e.preventDefault();
+                            show(tabs[next].getAttribute('data-tab'));
+                            tabs[next].focus();
+                        });
+                    });
+                }
+
+                // Checked against the strip rather than turned into a selector, so a
+                // hand-edited localStorage value cannot become one.
+                let start = '';
+                try { start = localStorage.getItem('homestead-admin-tab') || ''; } catch (e) { /* private mode */ }
+                if (names.indexOf(start) < 0) start = names[0];
+                show(start);
+            }
+
+            // The form is only a copy of the settings once a read has worked. Until then it
+            // shows defaults, and Save posts every setting on the page, so a save from that
+            // state would overwrite the real ones. saveConfiguration checks the flag.
+            function showConfigLoadError(page, on) {
+                const box = page.querySelector('#configLoadError');
+                if (box) box.classList.toggle('jpf-hidden', !on);
+            }
+
+            function loadConfiguration(page) {
+                page._configLoaded = false;
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                    page.querySelector('#maxProfiles').value = config.MaxProfilesPerUser || 5;
+                    page.querySelector('#allowLanPinBypass').checked = config.AllowLanPinBypass === true;
+                    page.querySelector('#disallowCustomAvatars').checked = !!config.DisallowCustomAvatarUploads;
+                    // On unless switched off, including on a configuration saved before the setting existed.
+                    page.querySelector('#enableStarterAvatars').checked = config.EnableStarterAvatars !== false;
+                    page.querySelector('#profileImageQuality').value = normalizeImageQuality(config.ProfileImageQuality);
+                    // Absent on a configuration written before 1.3.4 — keep the shipped defaults.
+                    page.querySelector('#defaultAskOnStartup').checked = config.DefaultAskOnStartup !== false;
+                    // Off unless switched on, including on a configuration saved before 1.1.0.
+                    page.querySelector('#alwaysStarkfinLook').checked = config.AlwaysStarkfinLook === true;
+                    page.querySelector('#restrictedMayRequest').checked = config.RestrictedMayRequest === true;
+                    // Every settings field is filled in. Set here, not at the end: a loader
+                    // below failing must not lock Save, and one above must.
+                    page._configLoaded = true;
+                    showConfigLoadError(page, false);
+                    loadMappings(page);
+                    loadAuditLogs(page);
+                    loadAvatarLibrary(page);
+                    loadAvatarHealth(page);
+                    loadPanicStatus(page);
+                    loadRestrictedPlugins(page);
+                    bindRestrictedMayRequest(page);
+                }).catch(function (err) {
+                    console.error("Failed to load plugin configuration:", err);
+                    if (!page._configLoaded) showConfigLoadError(page, true);
+                    Dashboard.hideLoadingMsg();
+                });
+            }
+
+            // Reads a field regardless of whether ASP.NET serialized it camelCase or PascalCase.
+            function field(obj, name) {
+                const upper = name.charAt(0).toUpperCase() + name.slice(1);
+                return obj[name] !== undefined ? obj[name] : obj[upper];
+            }
+
+            // One of the plugin's own addresses ('/plugins/homestead/image/...', as the server
+            // stores and returns them) made loadable under a Base URL. A root-relative path
+            // resolves against the origin, outside Jellyfin, so every picture came up missing.
+            // ApiClient.getUrl knows the Base URL. Anything else (a remote picture) is left alone.
+            function pluginAsset(value) {
+                const v = String(value || '');
+                return v.indexOf('/plugins/homestead/') === 0 ? ApiClient.getUrl(v.slice(1)) : v;
+            }
+
+            // The one authorization header this page builds for itself. Every other call
+            // here goes through ApiClient.ajax, which builds its own; this exists for the
+            // single request that wants a Blob back.
+            //
+            // `MediaBrowser` scheme, and nothing else. Jellyfin 12.0 disables legacy
+            // authorization by default and migrates existing installs to off; with it off
+            // the server reads only this header with this scheme. Each field is read the
+            // way profiles.js reads it, because ApiClient exposes some of these as
+            // functions and some as properties depending on the build.
+            function authorizationHeader() {
+                const get = (fn, prop, fallback) => {
+                    if (typeof ApiClient[fn] === 'function') return ApiClient[fn]() || fallback;
+                    return ApiClient[prop] || fallback;
+                };
+                const client = get('appName', '_appName', 'Jellyfin Web');
+                const device = get('deviceName', '_deviceName', 'Dashboard');
+                const deviceId = get('deviceId', '_deviceId', '');
+                const version = get('appVersion', '_appVersion', '');
+                const token = get('accessToken', '_accessToken', '');
+                return 'MediaBrowser Client="' + client + '", Device="' + device
+                    + '", DeviceId="' + deviceId + '", Version="' + version
+                    + '", Token="' + token + '"';
+            }
+
+            // Canonical form of a GUID for use as a lookup key — GUIDs come back in mixed case
+            // and sometimes with or without hyphens depending on the serializer, so comparing
+            // the raw strings would fail to match a sub-profile to its master.
+            function normId(guid) {
+                if (!guid) return '';
+                return String(guid).toLowerCase().replace(/[^a-z0-9]/g, '');
+            }
+
+            // Says whether the pipeline hook is actually there. Worth showing plainly: it is new
+            // in 1.4.1, and "it did not attach" and "it attached and had nothing to do" look
+            // identical from the outside.
+            function renderMechanism(page, result) {
+                const line = page.querySelector('#middlewareStatusLine');
+                if (!line) return;
+
+                const m = field(result, 'mechanism');
+                if (!m) { line.textContent = ''; return; }
+
+                const registered = field(m, 'middlewareRegistered') === true;
+                const active = field(m, 'middlewareActive') === true;
+                const served = field(m, 'middlewareServed') || 0;
+                const err = field(m, 'middlewareError');
+
+                let text;
+                let colour = '';
+                if (!registered) {
+                    text = 'Live injection could not attach to Jellyfin. Restart Jellyfin; on Docker, restart the container.';
+                    colour = '#ff8787';
+                } else if (!active) {
+                    text = 'Live injection is loaded, but no page request has reached it yet. Reload this page to confirm.';
+                } else if (served > 0) {
+                    text = 'Live injection is working — ' + served
+                        + (served === 1 ? ' page served.' : ' pages served.');
+                    colour = '#69db7c';
+                } else {
+                    text = 'Live injection is loaded, but has not served a page yet. Reload this page to confirm.';
+                }
+
+                if (err) text += ' Last problem: ' + err;
+                line.textContent = text;
+                line.style.color = colour;
+            }
+
+            // Single place that decides which status banner is visible, so the page load and
+            // the Re-check button can never disagree about the current state. 1.1.19:
+            // the script is only ever served live, so there is no stale index.html tag to report
+            // and no permission fix to offer.
+            function renderInjectionStatus(page, result) {
+                const warningContainer = page.querySelector('#injectionWarningContainer');
+                const okContainer = page.querySelector('#injectionOkContainer');
+
+                renderMechanism(page, result);
+
+                const succeeded = field(result, 'injectionSucceeded');
+                const reason = field(result, 'failureReason');
+                const mech = field(result, 'mechanism');
+
+                // Installed or updated on a running server. Not a failure and not something
+                // a command can fix, so it gets its own banner and suppresses the other one
+                // (issue #25).
+                const restartRequired = mech ? field(mech, 'restartRequired') === true : false;
+
+                // Only treat an explicit false as failure — a missing field must never
+                // produce a false-positive warning.
+                const failed = !restartRequired && (succeeded === false);
+
+                const ver = field(result, 'pluginVersion');
+                page.dataset.pluginVersion = ver || '';
+                if (ver) {
+                    const badge = page.querySelector('#pluginVersionBadge');
+                    if (badge) {
+                        badge.textContent = 'v' + ver;
+                        // A pre-release label in the version string is the signal — no separate
+                        // flag to forget to flip when promoting a build to stable.
+                        const isPrerelease = /-(beta|alpha|rc)/i.test(ver);
+                        badge.style.background = isPrerelease ? 'rgba(245,159,0,0.18)' : 'rgba(255,255,255,0.08)';
+                        badge.style.borderColor = isPrerelease ? 'rgba(245,159,0,0.5)' : 'rgba(255,255,255,0.12)';
+                        badge.style.color = isPrerelease ? '#ffc078' : '';
+                        badge.title = isPrerelease
+                            ? 'Pre-release build — please report any issues on GitHub.'
+                            : '';
+                    }
+                    const betaNotice = page.querySelector('#betaNoticeContainer');
+                    if (betaNotice) {
+                        betaNotice.style.display = /-(beta|alpha|rc)/i.test(ver) ? 'block' : 'none';
+                    }
+                }
+
+                const restartContainer = page.querySelector('#restartRequiredContainer');
+                if (restartContainer) restartContainer.style.display = restartRequired ? 'block' : 'none';
+
+                // Name both versions, so "restart required" is checkable rather than a claim.
+                // Hidden when the two cannot be compared — running from somewhere that is not
+                // a plugin folder — because inventing a comparison would be worse than saying
+                // nothing (issue #25).
+                const restartVersions = page.querySelector('#restartVersions');
+                if (restartVersions) {
+                    const runningVer = mech ? field(mech, 'runningVersion') : null;
+                    const newestVer = mech ? field(mech, 'newestInstalledVersion') : null;
+                    if (restartRequired && runningVer && newestVer && newestVer !== runningVer) {
+                        restartVersions.textContent =
+                            'Running ' + runningVer + '. Version ' + newestVer
+                            + ' is installed and starts once the server process restarts.';
+                        restartVersions.style.display = 'block';
+                    } else {
+                        restartVersions.style.display = 'none';
+                    }
+                }
+
+                if (warningContainer) warningContainer.style.display = failed ? 'block' : 'none';
+                if (okContainer) okContainer.style.display = (!restartRequired && !failed) ? 'block' : 'none';
+
+                const failReasonEl = page.querySelector('#injectionFailureReason');
+                if (failReasonEl) {
+                    failReasonEl.textContent = reason || '';
+                    failReasonEl.style.display = (failed && reason) ? 'block' : 'none';
+                }
+            }
+
+            // Re-runs injection server-side. Lets an admin apply a permission fix and confirm
+            // it worked without restarting Jellyfin — the old banner was a boot-time snapshot,
+            // so it stayed on screen no matter which fix command had just been run.
+            function retryInjection(page) {
+                const buttons = page.querySelectorAll('.retryInjectionBtn');
+                const statuses = page.querySelectorAll('.retryInjectionStatus');
+                buttons.forEach(function (b) { b.disabled = true; });
+                statuses.forEach(function (s) { s.textContent = 'Re-checking…'; });
+
+                const url = ApiClient.getUrl('plugins/homestead/admin/retry-injection');
+                ApiClient.ajax({ type: 'POST', url: url, contentType: 'application/json' })
+                    .then(function (res) {
+                        return (res && typeof res.json === 'function') ? res.json() : res;
+                    })
+                    .then(function (result) {
+                        renderInjectionStatus(page, result);
+                        const ok = field(result, 'injectionSucceeded') !== false;
+                        buttons.forEach(function (b) { b.disabled = false; });
+                        statuses.forEach(function (s) {
+                            s.textContent = ok ? '' : 'Still not resolved — see the reason above.';
+                        });
+                        if (ok) {
+                            Dashboard.alert({
+                                title: 'Success',
+                                message: 'The client script is now installed and up to date. '
+                                       + 'Users may need one hard refresh (Ctrl+Shift+R) to pick it up.'
+                            });
+                        }
+                    })
+                    .catch(function (err) {
+                        console.error('Retry injection failed:', err);
+                        buttons.forEach(function (b) { b.disabled = false; });
+                        statuses.forEach(function (s) { s.textContent = 'Re-check failed — see console.'; });
+                    });
+            }
+
+
+            // ── Orphaned profiles ───────────────────────────────────────────────
+            // Two calls on purpose. The first is a dry run that only reports; the second
+            // deletes. This removes configuration and there is no undo, so the
+            // administrator sees the list and confirms it before anything goes.
+            function renderOrphans(page, data) {
+                const box = page.querySelector('#orphansResult');
+                const total = data.orphans.length + data.deadGroups.length + data.deadMembers.length;
+                if (!total) {
+                    box.innerHTML = '<span style="opacity:.7;">Nothing orphaned. Every profile and Homestead still points at a Jellyfin user that exists.</span>';
+                    return;
+                }
+                let html = '<div style="margin-bottom:8px;">Found ' + total + ' record(s) pointing at deleted users:</div><ul style="margin:0 0 12px 1.2em;">';
+                data.orphans.forEach(function (o) {
+                    html += '<li>' + escapeHtml(o.profileName || '(unnamed profile)') + ' — ' + escapeHtml(o.reason) + '</li>';
+                });
+                data.deadGroups.forEach(function (g) {
+                    html += '<li>Homestead ' + escapeHtml(g.code) + ' — its owner was deleted</li>';
+                });
+                if (data.deadMembers.length) {
+                    html += '<li>' + data.deadMembers.length + ' Homestead membership(s) naming deleted accounts</li>';
+                }
+                html += '</ul><button is="emby-button" type="button" id="applyOrphansBtn" class="raised"><span>Remove these ' + total + ' record(s)</span></button>';
+                box.innerHTML = html;
+
+                page.querySelector('#applyOrphansBtn').addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('plugins/homestead/admin/cleanup-orphans', { apply: true }),
+                        dataType: 'json'
+                    }).then(function (res) {
+                        Dashboard.hideLoadingMsg();
+                        box.innerHTML = '<span class="jpf-dim">Removed ' + res.removedMappings
+                            + ' profile record(s), ' + res.removedGroups + ' Homestead(s) and '
+                            + res.removedMembers + ' membership(s). Devices were left alone.</span>';
+                        loadMappings(page);
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        box.innerHTML = '<span class="jpf-error">Cleanup failed.</span>';
+                    });
+                });
+            }
+
+            function bindOrphanScan(page) {
+                const btn = page.querySelector('#scanOrphansBtn');
+                // pageshow fires more than once for the same element; without this guard a
+                // second visit would run the scan twice per click, like every other handler
+                // on this page learned the hard way.
+                if (!btn || btn.dataset.bound) return;
+                btn.dataset.bound = '1';
+                btn.addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('plugins/homestead/admin/cleanup-orphans'),
+                        dataType: 'json'
+                    }).then(function (res) {
+                        Dashboard.hideLoadingMsg();
+                        renderOrphans(page, res);
+                    }, function () {
+                        Dashboard.hideLoadingMsg();
+                        page.querySelector('#orphansResult').innerHTML =
+                            '<span class="jpf-error">Scan failed.</span>';
+                    });
+                });
+            }
+
+            function loadMappings(page) {
+                const url = ApiClient.getUrl('plugins/homestead/admin/mappings');
+                ApiClient.getJSON(url).then(function (result) {
+                    renderInjectionStatus(page, result);
+
+                    const masterContainer = page.querySelector('#masterUsersList');
+
+                    const masterUsers = result.MasterUsers || result.masterUsers || [];
+                    const subProfiles = result.SubProfiles || result.subProfiles || [];
+
+                    // Group sub-profiles under the master account they belong to. Keyed by
+                    // MasterUserId rather than the display name: names change on rename and are
+                    // not guaranteed unique, which would silently file profiles under the wrong
+                    // account or drop them entirely.
+                    const subsByMaster = {};
+                    subProfiles.forEach(function (s) {
+                        const key = normId(field(s, 'masterUserId'));
+                        if (!subsByMaster[key]) subsByMaster[key] = [];
+                        subsByMaster[key].push(s);
+                    });
+
+                    // Neither state is an error, so neither gets an error colour. This was
+                    // red for protected and green for unprotected, i.e. exactly backwards.
+                    function pinStatusHtml(reqPin) {
+                        return reqPin
+                            ? '<span style="font-weight:600;opacity:0.9;">PIN protected</span>'
+                            : '<span style="font-weight:600;opacity:0.5;">No PIN</span>';
+                    }
+
+                    function resetPinBtnHtml(pId, reqPin) {
+                        if (!reqPin) return '';
+                        return '<button type="button" class="raised button-accent button-mini reset-pin-btn" data-id="' + escapeHtml(pId) +
+                               '" style="margin-left:auto; background:#d23f3f; color:#fff; border:none; padding:5px 12px; border-radius:4px; font-weight:600; cursor:pointer; align-self:center;">Reset PIN</button>';
+                    }
+
+                    // One sub-profile row, rendered inside its master's collapsible panel.
+                    function subProfileRowHtml(s) {
+                        const pName = escapeHtml(field(s, 'profileName') || '');
+                        const pId = field(s, 'profileUserId') || '';
+                        const reqPin = field(s, 'requiresPin') === true;
+                        return '<div class="listItem" style="display:flex; align-items:center; padding:10px 15px 10px 28px; border-top:1px solid rgba(255,255,255,0.05);">' +
+                               '<span class="material-icons" style="font-size:1.1rem; opacity:0.35; margin-right:10px;">subdirectory_arrow_right</span>' +
+                               '<div class="listItemBody jpf-grow">' +
+                               '<div class="listItemBodyText" style="font-weight:600; color:#fff;">' + pName + '</div>' +
+                               '<div class="listItemBodyText secondary" style="font-size:0.85rem; opacity:0.75; margin-top:2px;">Status: ' + pinStatusHtml(reqPin) + '</div>' +
+                               '</div>' +
+                               resetPinBtnHtml(pId, reqPin) +
+                               '</div>';
+                    }
+
+                    if (masterUsers.length === 0) {
+                        masterContainer.innerHTML = '<div class="listItem jpf-list-pad"><div class="listItemBody">No main accounts found.</div></div>';
+                    } else {
+                        masterContainer.innerHTML = masterUsers.map(function (m) {
+                            const pName = escapeHtml(field(m, 'profileName') || '');
+                            const pId = field(m, 'profileUserId') || '';
+                            const reqPin = field(m, 'requiresPin') === true;
+                            const maxProfiles = field(m, 'maxProfiles') || 5;
+                            const limitOverride = field(m, 'limitOverride');
+                            const subs = subsByMaster[normId(pId)] || [];
+
+                            const overrideControl =
+                                '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                                '<span style="font-size:0.85rem; opacity:0.6;">Limit</span>' +
+                                '<input is="emby-input" type="number" class="user-limit-input" data-id="' + escapeHtml(pId) + '" min="1" max="20" value="' + escapeHtml(String(maxProfiles)) + '" />' +
+                                '<button type="button" class="raised button-accent button-mini save-limit-btn" data-id="' + escapeHtml(pId) + '" style="padding:4px 10px; border-radius:4px; font-size:0.8rem; font-weight:600; cursor:pointer;">Set</button>' +
+                                (limitOverride !== null && limitOverride !== undefined
+                                    ? '<button type="button" class="raised button-mini clear-limit-btn" data-id="' + escapeHtml(pId) + '" style="background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.7); border:1px solid rgba(255,255,255,0.15); padding:3px 8px; border-radius:4px; font-size:0.8rem; cursor:pointer;">Reset</button>'
+                                    : '') +
+                                '</div>';
+
+                            // The toggle is a real <button> so it is keyboard reachable and
+                            // announces its expanded state; accounts with no sub-profiles get
+                            // static text instead of a control that would do nothing.
+                            const countLabel = subs.length === 1 ? '1 sub-profile' : subs.length + ' sub-profiles';
+                            const toggle = subs.length > 0
+                                ? '<button type="button" class="sub-profile-toggle" data-master="' + escapeHtml(normId(pId)) + '" aria-expanded="false" ' +
+                                  'style="display:flex; align-items:center; gap:6px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#fff; ' +
+                                  'border-radius:6px; padding:4px 10px; font-size:0.8rem; font-weight:600; cursor:pointer;">' +
+                                  '<span class="material-icons toggle-chevron" style="font-size:1.1rem; transition:transform 0.15s ease;">expand_more</span>' +
+                                  '<span>' + countLabel + '</span>' +
+                                  '</button>'
+                                : '<span style="font-size:0.8rem; opacity:0.4;">No sub-profiles</span>';
+
+                            const subPanel = subs.length > 0
+                                ? '<div class="sub-profile-panel" data-master="' + escapeHtml(normId(pId)) + '" style="display:none; background:rgba(0,0,0,0.18);">' +
+                                  subs.map(subProfileRowHtml).join('') +
+                                  '</div>'
+                                : '';
+
+                            // One line per account. This used to be a stacked block roughly
+                            // 125px tall carrying two values, so a dozen accounts meant a very
+                            // long scroll for what is a table's worth of data.
+                            return '<div class="listItem-group jpf-divider">' +
+                                   '<div class="listItem" style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:10px 15px;">' +
+                                   '<div style="flex:1 1 220px; min-width:0; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">' +
+                                   '<span style="font-weight:600; font-size:1rem; color:#fff;">' + pName + '</span>' +
+                                   pinStatusHtml(reqPin) +
+                                   toggle +
+                                   '</div>' +
+                                   overrideControl +
+                                   // no Reset PIN for a main account; a household
+                                   // keeps its PIN ("Forgot the PIN?" resets it with the password).
+                                   '</div>' +
+                                   subPanel +
+                                   '</div>';
+                        }).join('');
+                    }
+
+                    // Any sub-profile whose master is not in the list above would otherwise
+                    // vanish from the dashboard entirely — the old flat list showed every
+                    // profile unconditionally, and losing that would hide exactly the broken
+                    // records an administrator most needs to find (and still needs to be able
+                    // to reset a PIN on).
+                    const knownMasterKeys = masterUsers.map(function (m) { return normId(field(m, 'profileUserId')); });
+                    const orphans = subProfiles.filter(function (s) {
+                        return knownMasterKeys.indexOf(normId(field(s, 'masterUserId'))) === -1;
+                    });
+                    if (orphans.length > 0) {
+                        masterContainer.insertAdjacentHTML('beforeend',
+                            '<div class="listItem-group jpf-divider">' +
+                            '<div class="listItem" style="display:flex; align-items:flex-start; padding:15px;">' +
+                            '<div class="listItemBody jpf-grow">' +
+                            '<div class="listItemBodyText" style="font-weight:600; font-size:1.15rem; color:#ffc078;">⚠️ Unlinked sub-profiles</div>' +
+                            '<div class="listItemBodyText secondary" style="font-size:0.9rem; opacity:0.75; margin-top:4px;">' +
+                            'These profiles point at a main account that no longer exists.' +
+                            '</div>' +
+                            '</div></div>' +
+                            '<div style="background:rgba(0,0,0,0.18);">' + orphans.map(subProfileRowHtml).join('') + '</div>' +
+                            '</div>');
+                    }
+
+                    // Expand / collapse handlers for each master's sub-profile panel.
+                    page.querySelectorAll('.sub-profile-toggle').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const key = btn.getAttribute('data-master');
+                            const panel = page.querySelector('.sub-profile-panel[data-master="' + key + '"]');
+                            if (!panel) return;
+                            const open = panel.style.display !== 'none';
+                            panel.style.display = open ? 'none' : 'block';
+                            btn.setAttribute('aria-expanded', open ? 'false' : 'true');
+                            const chevron = btn.querySelector('.toggle-chevron');
+                            if (chevron) chevron.style.transform = open ? '' : 'rotate(180deg)';
+                        });
+                    });
+
+                    // Attach reset PIN event handlers
+                    page.querySelectorAll('.reset-pin-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const profileId = btn.getAttribute('data-id');
+                            askFirst('Are you sure you want to reset and clear the PIN for this profile?', 'Reset PIN').then(function () {
+                                resetPin(page, profileId);
+                            });
+                        });
+                    });
+
+                    // Attach save limit handlers
+                    page.querySelectorAll('.save-limit-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const userId = btn.getAttribute('data-id');
+                            const input = page.querySelector('.user-limit-input[data-id="' + userId + '"]');
+                            const limit = parseInt(input.value, 10);
+                            setProfileLimit(page, userId, limit);
+                        });
+                    });
+
+                    // Attach clear limit handlers
+                    page.querySelectorAll('.clear-limit-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const userId = btn.getAttribute('data-id');
+                            setProfileLimit(page, userId, null);
+                        });
+                    });
+
+                    Dashboard.hideLoadingMsg();
+                }).catch(function (err) {
+                    console.error("Failed to load mappings:", err);
+                    Dashboard.hideLoadingMsg();
+                });
+            }
+
+            // -- Audit log -------------------------------------------------------
+            //
+            // A thousand rows went into a 300-pixel scrolling div with no search at all, so
+            // the only way to answer "when did Sam last switch" was to scroll. The whole log
+            // is already in the response, so filtering, the date range and the export all
+            // happen here - no new endpoint, and no re-read per keystroke.
+            let auditEntries = [];
+
+            // Both spellings: the list can arrive as the plugin's camelCase JSON or straight
+            // off a PascalCase DTO, and this page has been bitten by assuming one of them.
+            function auditField(log, name) {
+                const lower = name.charAt(0).toLowerCase() + name.slice(1);
+                return log[name] || log[lower] || '';
+            }
+
+            function auditMatches(log, term, from, to) {
+                if (term) {
+                    // Both username fields, which is what an administrator is looking for:
+                    // "who switched" and "into what".
+                    const hay = (auditField(log, 'MasterUsername') + ' ' +
+                                 auditField(log, 'TargetUsername')).toLowerCase();
+                    if (hay.indexOf(term) === -1) return false;
+                }
+                if (from || to) {
+                    const when = new Date(auditField(log, 'Timestamp'));
+                    if (isNaN(when.getTime())) return false;
+                    // The To box means "including that day", so it is compared against the
+                    // end of it. Comparing against midnight silently excluded today, which
+                    // is the range people pick most often.
+                    if (from && when < from) return false;
+                    if (to && when > to) return false;
+                }
+                return true;
+            }
+
+            function auditVisible(page) {
+                const term = (page.querySelector('#auditFilter').value || '').trim().toLowerCase();
+                const fromRaw = page.querySelector('#auditFrom').value;
+                const toRaw = page.querySelector('#auditTo').value;
+                const from = fromRaw ? new Date(fromRaw + 'T00:00:00') : null;
+                const to = toRaw ? new Date(toRaw + 'T23:59:59.999') : null;
+                return {
+                    filtered: !!(term || from || to),
+                    rows: auditEntries.filter(function (log) {
+                        return auditMatches(log, term, from, to);
+                    })
+                };
+            }
+
+            function renderAuditLogs(page) {
+                const container = page.querySelector('#auditLogsList');
+                const countBox = page.querySelector('#auditCount');
+                if (!container) return;
+
+                const view = auditVisible(page);
+
+                if (countBox) {
+                    countBox.textContent = view.filtered
+                        ? 'Showing ' + view.rows.length + ' of ' + auditEntries.length + ' events.'
+                        : auditEntries.length + ' event(s).';
+                }
+
+                if (!auditEntries.length) {
+                    container.innerHTML = '<div class="listItem jpf-list-pad"><div class="listItemBody">No profile switch events recorded yet.</div></div>';
+                    return;
+                }
+                if (!view.rows.length) {
+                    container.innerHTML = '<div class="listItem jpf-list-pad"><div class="listItemBody">No events match this filter.</div></div>';
+                    return;
+                }
+
+                // Device and client are copied out of the Authorization header of whoever
+                // switched, and any account on the server can switch into itself. Before these
+                // were escaped, a device named <img onerror=…> ran as the administrator the
+                // moment this page loaded.
+                container.innerHTML = view.rows.map(function (log) {
+                    const dateStr = escapeHtml(new Date(auditField(log, 'Timestamp')).toLocaleString());
+                    const master = escapeHtml(auditField(log, 'MasterUsername') || 'Unknown');
+                    const target = escapeHtml(auditField(log, 'TargetUsername') || 'Unknown');
+                    const device = escapeHtml(auditField(log, 'DeviceName') || 'Unknown Device');
+                    const client = escapeHtml(auditField(log, 'Client') || 'Unknown Client');
+                    const ip = escapeHtml(auditField(log, 'IpAddress') || 'Unknown IP');
+
+                    return '<div class="listItem jpf-audit-row">' +
+                           '<div class="jpf-audit-meta">' +
+                           '<span>' + dateStr + '</span>' +
+                           '<span>IP: ' + ip + '</span>' +
+                           '</div>' +
+                           '<div class="jpf-audit-what">' +
+                           'Main account <strong>' + master + '</strong> switched to profile <strong>' + target + '</strong>' +
+                           '</div>' +
+                           '<div class="jpf-audit-where">' +
+                           'Device: ' + device + ' (' + client + ')' +
+                           '</div>' +
+                           '</div>';
+                }).join('');
+            }
+
+            function downloadAuditLogs(page) {
+                // What is on screen, not the whole log. An administrator who has narrowed to
+                // one account and then exports everything has been handed the wrong file.
+                const rows = auditVisible(page).rows;
+                const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'homestead-audit-' + new Date().toISOString().slice(0, 10) + '.json';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                // Revoked on the next tick: revoking synchronously after click() cancels the
+                // download in some browsers before they have read the blob.
+                setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+            }
+
+            function bindAuditControls(page) {
+                const filter = page.querySelector('#auditFilter');
+                // pageshow fires more than once for the same element; every handler on this
+                // page is guarded for that reason and these are no different.
+                if (!filter || filter.dataset.bound) return;
+                filter.dataset.bound = '1';
+
+                ['#auditFilter', '#auditFrom', '#auditTo'].forEach(function (sel) {
+                    const el = page.querySelector(sel);
+                    if (el) el.addEventListener('input', function () { renderAuditLogs(page); });
+                });
+                page.querySelector('#auditClear').addEventListener('click', function () {
+                    page.querySelector('#auditFilter').value = '';
+                    page.querySelector('#auditFrom').value = '';
+                    page.querySelector('#auditTo').value = '';
+                    renderAuditLogs(page);
+                });
+                page.querySelector('#auditDownload').addEventListener('click', function () {
+                    downloadAuditLogs(page);
+                });
+            }
+
+            // -- Signed-in devices -----------------------------------------------
+            // Every field here except the ids is client-supplied: device name, client name
+            // and even the device id come straight from the Authorization header of a
+            // session this page did not create, and the title playing comes from library
+            // metadata. Separate from loadProfileSessions so tests/js/dashboardxss.js can
+            // run it.
+            function sessionRowsHtml(sessions) {
+                return sessions.map(function (s) {
+                    const who = s.isSubProfile
+                        ? escapeHtml(s.username) + ' <span class="jpf-session-tag">profile of ' + escapeHtml(s.masterUsername || 'unknown') + '</span>'
+                        : escapeHtml(s.username);
+                    const playing = s.nowPlaying ? ' &middot; playing ' + escapeHtml(s.nowPlaying) : '';
+                    const seen = s.lastActivity ? escapeHtml(new Date(s.lastActivity).toLocaleString()) : 'unknown';
+                    return '<div class="listItem jpf-session-row">' +
+                           '<div class="jpf-session-main">' +
+                           '<div class="jpf-session-who">' + who + '</div>' +
+                           '<div class="jpf-session-where">' +
+                           escapeHtml(s.deviceName || 'Unknown device') + ' (' + escapeHtml(s.client || 'unknown client') + ')' +
+                           ' &middot; last seen ' + seen + playing +
+                           '</div></div>' +
+                           '<button is="emby-button" type="button" class="raised jpf-signout-btn"' +
+                           ' data-user="' + escapeHtml(s.userId) + '" data-device="' + escapeHtml(s.deviceId) + '"' +
+                           ' data-name="' + escapeHtml(s.username) + '"><span>Sign out</span></button>' +
+                           '</div>';
+                }).join('');
+            }
+
+            // Plain text. The skipped names are profile names out of the imported file, which
+            // is exactly as trustworthy as wherever that file has been.
+            function importSummary(res) {
+                // 1.1.19: there are no devices or Homesteads to import any more; what an older
+                // export still carries is named, so it doesn't look lost.
+                let msg = 'Imported ' + res.mappings + ' profile(s).';
+                const ignored = (res.ignored || []).map(function (n) {
+                    return n === 'KnownDevices' ? 'devices'
+                        : (n === 'HomesteadGroups' || n === 'CrossHouseholdEntries') ? 'household links' : n;
+                }).filter(function (n, i, all) { return all.indexOf(n) === i; });
+                if (ignored.length) {
+                    msg += ' Left out, as this version no longer keeps them: ' + ignored.join(', ') + '.';
+                }
+                if (res.retiredProfiles && res.retiredProfiles.length) {
+                    msg += ' Retired ' + res.retiredProfiles.length + ' profile(s).';
+                }
+                if (res.broughtBack && res.broughtBack.length) {
+                    msg += ' Brought back ' + res.broughtBack.length + ' profile(s).';
+                }
+                if (res.backup) {
+                    msg += ' The configuration before the import was saved as ' + res.backup + '.';
+                }
+                if (res.droppedMappings && res.droppedMappings.length) {
+                    msg += ' Skipped ' + res.droppedMappings.length
+                        + ' profile(s) naming Jellyfin users this server does not have: '
+                        + res.droppedMappings.join(', ') + '.';
+                }
+                return msg;
+            }
+
+            // 1.1.22 (owner): the saved copies in homestead-backups, one row each with Restore….
+            function backupRowsHtml(copies) {
+                if (!copies || !copies.length) {
+                    return '<div class="listItem jpf-list-pad"><div class="listItemBody">No saved copies yet. One is saved before every import or restore.</div></div>';
+                }
+                return copies.map(function (c) {
+                    const when = c.savedUtc ? new Date(c.savedUtc).toLocaleString() : 'unknown time';
+                    const kb = Math.max(1, Math.round((Number(c.size) || 0) / 1024));
+                    const what = c.readable
+                        ? (Number(c.households) || 0) + ' household(s), ' + (Number(c.profiles) || 0) + ' profile(s)'
+                        : 'Homestead can\'t read this copy';
+                    return '<div class="listItem jpf-session-row">' +
+                           '<div class="jpf-session-main">' +
+                           '<div class="jpf-session-who">' + escapeHtml(when) + '</div>' +
+                           '<div class="jpf-session-where">' + escapeHtml(what) + ' &middot; ' + kb + ' KB &middot; ' + escapeHtml(c.name) + '</div>' +
+                           '</div>' +
+                           (c.readable
+                               ? '<button is="emby-button" type="button" class="raised jpf-restore-btn" data-name="' + escapeHtml(c.name) + '"><span>Restore…</span></button>'
+                               : '') +
+                           '</div>';
+                }).join('');
+            }
+
+            // 1.1.22 (owner): retired profile accounts, with Bring back where a row is there to bring
+            // back to, and in plain words why not where it isn't.
+            function retiredRowsHtml(list) {
+                if (!list || !list.length) {
+                    return '<div class="listItem jpf-list-pad"><div class="listItemBody">No retired profiles.</div></div>';
+                }
+                return list.map(function (r) {
+                    const name = r.name || r.account;
+                    const who = escapeHtml(name) + (r.household ? ' <span class="jpf-session-tag">profile of ' + escapeHtml(r.household) + '</span>' : '');
+                    const note = r.hasRow
+                        ? 'Account ' + escapeHtml(r.account) + (r.turnedOff ? ', turned off' : '') + '. Bring back turns it on again; its old sign-ins stay ended.'
+                        : 'Account ' + escapeHtml(r.account) + '. It can\'t be brought back here: it no longer has a profile row, so it would become an account of its own. Import or restore a copy that has it, and that brings it back.';
+                    return '<div class="listItem jpf-session-row">' +
+                           '<div class="jpf-session-main">' +
+                           '<div class="jpf-session-who">' + who + '</div>' +
+                           '<div class="jpf-session-where">' + note + '</div>' +
+                           '</div>' +
+                           (r.hasRow
+                               ? '<button is="emby-button" type="button" class="raised jpf-bringback-btn" data-id="' + escapeHtml(r.id) + '" data-name="' + escapeHtml(name) + '"><span>Bring back</span></button>'
+                               : '') +
+                           '</div>';
+                }).join('');
+            }
+
+            // what an import would do (its dry run), as plain text for the page to escape.
+            function importPlanText(plan) {
+                plan = plan || {};
+                // 1.1.22 the Jellyfin account next to the name, where the plan gives it.
+                function names(list) {
+                    return (list || []).map(function (p) {
+                        const name = p && p.name ? String(p.name) : String(p && p.id);
+                        return p && p.account && String(p.account) !== name ? name + ' (account ' + String(p.account) + ')' : name;
+                    }).join(', ');
+                }
+                const lines = [];
+                const retire = plan.retire || [];
+                const change = plan.change || [];
+                const back = plan.bringBack || [];
+                const add = plan.add || [];
+                if (retire.length) {
+                    lines.push('Retire ' + retire.length + ' profile(s) that are not in the file: ' + names(retire)
+                        + '. Their accounts are turned off and signed out.');
+                }
+                if (change.length) {
+                    lines.push('Change ' + change.length + ' profile(s) to what the file says: ' + change.map(function (c) {
+                        return String(c && c.name ? c.name : c && c.id) + ' (' + ((c && c.fields) || []).join(', ') + ')';
+                    }).join('; ') + '.');
+                }
+                if (back.length) {
+                    lines.push('Bring back ' + back.length + ' retired profile(s) whose row is in the file: ' + names(back)
+                        + '. Their accounts are turned back on.');
+                    const off = back.filter(function (p) { return p && p.staysOff; });
+                    if (off.length) {
+                        lines.push('These stay turned off, because they were turned off before they were retired: ' + names(off) + '.');
+                    }
+                }
+                if (plan.settings && plan.settings.length) {
+                    lines.push('Change these settings to what the file says: ' + plan.settings.map(String).join(', ') + '.');
+                }
+                if (add.length) {
+                    lines.push('Add ' + add.length + ' profile(s): ' + names(add) + '.');
+                }
+                if (plan.droppedMappings && plan.droppedMappings.length) {
+                    lines.push('Skip ' + plan.droppedMappings.length + ' profile(s) naming Jellyfin users this server does not have: '
+                        + plan.droppedMappings.join(', ') + '.');
+                }
+                if (!lines.length) lines.push('This file changes no profiles.');
+                lines.push('A dated copy of the current configuration is saved first.');
+                return lines.join('\n');
+            }
+
+            // ── Library pictures ─────────────────────────────────────
+            // One section per library: the picture each level of age-limited accounts gets,
+            // the title it was made from, Remake, and "Never use this title". Pure, so the
+            // harness (tests/js/libartadmin1120.js) can run it.
+            function renderLibraryArt(data) {
+                data = data || {};
+                if (!data.enabled) {
+                    return '<div class="jpf-note jpf-note-soft">Safe library pictures are off: '
+                        + escapeHtml(data.reason || 'unknown reason')
+                        + '. Age-limited profiles see library tiles without a picture.</div>';
+                }
+                var levels = data.levels || [];
+                if (!levels.length) {
+                    return '<div class="fieldDescription">No age-limited accounts on this server, so every account sees Jellyfin\'s library pictures.</div>';
+                }
+                function levelLabel(l) {
+                    var parts = [];
+                    if (l.ageLimit !== null && l.ageLimit !== undefined) parts.push('Up to age ' + escapeHtml(l.ageLimit));
+                    if (l.blockedTags && l.blockedTags.length) parts.push('without ' + l.blockedTags.map(escapeHtml).join(', '));
+                    if (l.allowedTags && l.allowedTags.length) parts.push('only ' + l.allowedTags.map(escapeHtml).join(', '));
+                    if (!parts.length) parts.push('Unrated titles blocked');
+                    return parts.join(', ') + ' <span class="jpf-muted">(' + (l.accounts || []).map(escapeHtml).join(', ') + ')</span>';
+                }
+                var html = '';
+                (data.libraries || []).forEach(function (lib) {
+                    html += '<div class="jpf-libart-library"><h3 class="sectionTitle" style="margin-bottom:0.2em;">' + escapeHtml(lib.name) + '</h3>';
+                    if (lib.textOnly) {
+                        html += '<div class="fieldDescription">This library always shows the library name to age-limited profiles: its pictures aren\'t made from rated titles.</div>';
+                    }
+                    html += '<div class="jpf-libart-grid">';
+                    levels.forEach(function (l) {
+                        var pic = (lib.pictures || []).filter(function (p) { return p.level === l.key; })[0];
+                        html += '<div class="jpf-libart-tile">';
+                        if (pic) {
+                            html += '<img loading="lazy" alt="" src="' + escapeHtml(ApiClient.getUrl('Items/' + lib.id + '/Images/Primary', { tag: 'hs-' + pic.hash, maxWidth: 320 })) + '" />';
+                        } else {
+                            html += '<img alt="" />';
+                        }
+                        html += '<div class="fieldDescription">' + levelLabel(l) + '</div>';
+                        if (!pic) {
+                            html += '<div class="fieldDescription">Not made yet: made when first shown, or with Remake.</div>';
+                        } else if (pic.text) {
+                            html += '<div class="fieldDescription">Library name only (no suitable title found).</div>';
+                        } else {
+                            html += '<div class="fieldDescription">From: ' + escapeHtml(pic.sourceName || 'a title that is gone') + '</div>';
+                            if (pic.sourceId) {
+                                html += '<button is="emby-button" type="button" class="raised jpf-btn-quiet jpf-narrow" data-skip="' + escapeHtml(pic.sourceId) + '" data-name="' + escapeHtml(pic.sourceName || '') + '">Never use this title</button>';
+                            }
+                        }
+                        html += '</div>';
+                    });
+                    html += '</div><button is="emby-button" type="button" class="raised jpf-narrow" data-regenerate="' + escapeHtml(lib.id) + '">Remake ' + escapeHtml(lib.name) + '\'s pictures</button></div>';
+                });
+                var skipped = data.skipped || [];
+                html += '<div id="libraryArtSkipped" style="margin-top:2em;"><h3 class="sectionTitle">Titles never used</h3>';
+                if (!skipped.length) {
+                    html += '<div class="fieldDescription">None.</div>';
+                } else {
+                    skipped.forEach(function (t) {
+                        html += '<div class="listItem jpf-list-pad"><div class="listItemBody">' + escapeHtml(t.name) + '</div>'
+                            + '<button is="emby-button" type="button" class="raised jpf-btn-quiet jpf-narrow" data-unskip="' + escapeHtml(t.id) + '">Use again</button></div>';
+                    });
+                }
+                return html + '</div>';
+            }
+
+            function loadLibraryArt(page) {
+                var container = page.querySelector('#libraryArtList');
+                if (!container) return;
+                ApiClient.getJSON(ApiClient.getUrl('plugins/homestead/admin/library-art'))
+                    .then(function (data) {
+                        container.innerHTML = renderLibraryArt(data);
+                        function post(path, body, done) {
+                            Dashboard.showLoadingMsg();
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('plugins/homestead/' + path),
+                                data: JSON.stringify(body),
+                                contentType: 'application/json'
+                            }).then(function () {
+                                Dashboard.hideLoadingMsg();
+                                if (done) done();
+                                loadLibraryArt(page);
+                            }, function () {
+                                Dashboard.hideLoadingMsg();
+                                Dashboard.alert({ title: 'Library pictures', message: 'That didn\'t work. Try again, or check the server log.' });
+                            });
+                        }
+                        container.querySelectorAll('[data-regenerate]').forEach(function (btn) {
+                            btn.addEventListener('click', function () { post('admin/library-art/regenerate', { libraryId: btn.getAttribute('data-regenerate') }); });
+                        });
+                        container.querySelectorAll('[data-skip]').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                // a title's name, as text whichever way the confirm draws it.
+                                var titleName = String(btn.getAttribute('data-name') || 'this title').replace(/[<>&"]/g, '');
+                                askFirst('Never use ' + titleName + ' in library pictures? Pictures made from it are remade now.', 'Never use')
+                                    .then(function () { post('admin/library-art/skip', { titleId: btn.getAttribute('data-skip'), skip: true }); });
+                            });
+                        });
+                        container.querySelectorAll('[data-unskip]').forEach(function (btn) {
+                            btn.addEventListener('click', function () { post('admin/library-art/skip', { titleId: btn.getAttribute('data-unskip'), skip: false }); });
+                        });
+                    })
+                    .catch(function () {
+                        container.innerHTML = '<div class="listItem jpf-list-pad jpf-error"><div class="listItemBody">Could not load library pictures.</div></div>';
+                    });
+            }
+
+            function bindLibraryArt(page) {
+                var all = page.querySelector('#libraryArtRegenerateAll');
+                if (all && !all.dataset.bound) {
+                    all.dataset.bound = '1';
+                    all.addEventListener('click', function () {
+                        Dashboard.showLoadingMsg();
+                        ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('plugins/homestead/admin/library-art/regenerate'),
+                            data: JSON.stringify({}),
+                            contentType: 'application/json'
+                        }).then(function () { Dashboard.hideLoadingMsg(); loadLibraryArt(page); },
+                            function () { Dashboard.hideLoadingMsg(); Dashboard.alert({ title: 'Library pictures', message: 'The pictures could not be remade.' }); });
+                    });
+                }
+            }
+
+            function loadProfileSessions(page) {
+                const container = page.querySelector('#profileSessionsList');
+                if (!container) return;
+
+                ApiClient.getJSON(ApiClient.getUrl('plugins/homestead/admin/sessions'))
+                    .then(function (sessions) {
+                        if (!sessions || !sessions.length) {
+                            container.innerHTML = '<div class="listItem jpf-list-pad"><div class="listItemBody">Nobody is signed in right now.</div></div>';
+                            return;
+                        }
+                        container.innerHTML = sessionRowsHtml(sessions);
+
+                        container.querySelectorAll('.jpf-signout-btn').forEach(function (btn) {
+                            btn.addEventListener('click', function () {
+                                // Signing somebody out interrupts whatever they are watching,
+                                // and the administrator is often not in the same room.
+                                askFirst(
+                                    'Sign ' + btn.getAttribute('data-name') + ' out of this device?',
+                                    'Sign out'
+                                ).then(function () {
+                                    Dashboard.showLoadingMsg();
+                                    ApiClient.ajax({
+                                        type: 'POST',
+                                        url: ApiClient.getUrl('plugins/homestead/admin/sessions/sign-out'),
+                                        data: JSON.stringify({
+                                            userId: btn.getAttribute('data-user'),
+                                            deviceId: btn.getAttribute('data-device')
+                                        }),
+                                        contentType: 'application/json'
+                                    }).then(function () {
+                                        Dashboard.hideLoadingMsg();
+                                        loadProfileSessions(page);
+                                    }, function () {
+                                        Dashboard.hideLoadingMsg();
+                                        Dashboard.alert({
+                                            title: 'Sign out failed',
+                                            message: 'That session could not be signed out.'
+                                        });
+                                    });
+                                });
+                            });
+                        });
+                    })
+                    .catch(function () {
+                        container.innerHTML = '<div class="listItem jpf-list-pad jpf-error"><div class="listItemBody">Could not load sessions.</div></div>';
+                    });
+            }
+
+            // -- Backup ----------------------------------------------------------
+
+            // A refused request's own words, or the fallback.
+            function showFailure(box, err, fallback) {
+                Dashboard.hideLoadingMsg();
+                Promise.resolve(err && typeof err.text === 'function' ? err.text() : '').then(function (text) {
+                    const said = serverText(text);
+                    box.innerHTML = '<span class="jpf-error">' + escapeHtml(said || fallback) + '</span>';
+                }, function () {
+                    box.innerHTML = '<span class="jpf-error">' + escapeHtml(fallback) + '</span>';
+                });
+            }
+
+            // the import's dry run, shown with Import and Cancel; Import applies it
+            // (confirm). Used by Import configuration and by a saved copy's Restore….
+            function previewThenApply(page, box, dryRun, apply) {
+                // 1.1.22: Import sends back the plan it showed (planHash). If the
+                // configuration changed since, the server answers 409 with the plan as it is now,
+                // which is shown in its place to be confirmed again.
+                function show(plan, note) {
+                    box.innerHTML = (note ? '<div class="jpf-error" style="margin-bottom:0.6em;">' + escapeHtml(note) + '</div>' : '')
+                        + '<div class="jpf-dim" style="white-space:pre-line;margin-bottom:0.8em;">'
+                        + escapeHtml(importPlanText(plan)) + '</div>'
+                        + '<button is="emby-button" type="button" class="raised button-submit" id="importApplyBtn"><span>Import</span></button> '
+                        + '<button is="emby-button" type="button" class="raised" id="importCancelBtn"><span>Cancel</span></button>';
+                    box.querySelector('#importCancelBtn').addEventListener('click', function () {
+                        box.innerHTML = '<span class="jpf-dim">Cancelled. Nothing was changed.</span>';
+                    });
+                    box.querySelector('#importApplyBtn').addEventListener('click', function () {
+                        Dashboard.showLoadingMsg();
+                        apply(plan && plan.planHash).then(function (res) {
+                            Dashboard.hideLoadingMsg();
+                            box.innerHTML = '<span class="jpf-dim">' + escapeHtml(importSummary(res)) + '</span>';
+                            loadConfiguration(page);
+                            loadMappings(page);
+                            loadBackupCopies(page);
+                            loadRetired(page);
+                        }, function (err) {
+                            if (err && err.status === 409 && typeof err.json === 'function') {
+                                Dashboard.hideLoadingMsg();
+                                err.json().then(function (fresh) {
+                                    show(fresh, 'The configuration changed since this was shown. This is what it would do now. Nothing was changed.');
+                                }, function () { showFailure(box, null, 'Import failed. Nothing was changed.'); });
+                                return;
+                            }
+                            showFailure(box, err, 'Import failed. Nothing was changed.');
+                        });
+                    });
+                }
+
+                Dashboard.showLoadingMsg();
+                dryRun().then(function (plan) {
+                    Dashboard.hideLoadingMsg();
+                    show(plan, null);
+                }, function (err) { showFailure(box, err, 'Import failed. Nothing was changed.'); });
+            }
+
+            // 1.1.22 (owner): "Saved copies", each restored through the import's own dry run.
+            function loadBackupCopies(page) {
+                const container = page.querySelector('#backupCopiesList');
+                const box = page.querySelector('#backupResult');
+                if (!container) return;
+                ApiClient.getJSON(ApiClient.getUrl('plugins/homestead/admin/backups')).then(function (copies) {
+                    container.innerHTML = backupRowsHtml(copies);
+                    container.querySelectorAll('.jpf-restore-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            const url = function (query) {
+                                return ApiClient.getUrl('plugins/homestead/admin/backups/'
+                                    + encodeURIComponent(btn.getAttribute('data-name')) + '/restore', query);
+                            };
+                            const post = function (query) {
+                                return ApiClient.ajax({ type: 'POST', url: url(query), dataType: 'json' });
+                            };
+                            previewThenApply(page, box, function () { return post({ dryRun: true }); }, function (hash) { return post({ confirm: true, plan: hash }); });
+                        });
+                    });
+                }, function () {
+                    container.innerHTML = '<div class="listItem jpf-list-pad jpf-error"><div class="listItemBody">Could not load the saved copies.</div></div>';
+                });
+            }
+
+            // 1.1.22 (owner): "Retired profiles", with Bring back.
+            function loadRetired(page) {
+                const container = page.querySelector('#retiredProfilesList');
+                const box = page.querySelector('#retiredResult');
+                if (!container) return;
+                ApiClient.getJSON(ApiClient.getUrl('plugins/homestead/admin/retired')).then(function (list) {
+                    container.innerHTML = retiredRowsHtml(list);
+                    container.querySelectorAll('.jpf-bringback-btn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            askFirst(
+                                'Bring back ' + escapeHtml(btn.getAttribute('data-name')) + '? Its account is turned on again and it is a profile of its household again. Its old sign-ins stay ended.',
+                                'Bring back'
+                            ).then(function () {
+                                Dashboard.showLoadingMsg();
+                                ApiClient.ajax({
+                                    type: 'POST',
+                                    url: ApiClient.getUrl('plugins/homestead/admin/retired/' + encodeURIComponent(btn.getAttribute('data-id')) + '/bring-back')
+                                }).then(function () {
+                                    Dashboard.hideLoadingMsg();
+                                    box.innerHTML = '<span class="jpf-dim">Brought back. It can be opened from its household again.</span>';
+                                    loadRetired(page);
+                                    loadMappings(page);
+                                }, function (err) { showFailure(box, err, 'It could not be brought back.'); });
+                            });
+                        });
+                    });
+                }, function () {
+                    container.innerHTML = '<div class="listItem jpf-list-pad jpf-error"><div class="listItemBody">Could not load the retired profiles.</div></div>';
+                });
+            }
+
+            function bindBackup(page) {
+                const exportBtn = page.querySelector('#exportConfigBtn');
+                // pageshow fires more than once for the same element.
+                if (!exportBtn || exportBtn.dataset.bound) return;
+                exportBtn.dataset.bound = '1';
+
+                const box = page.querySelector('#backupResult');
+
+                exportBtn.addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getJSON(ApiClient.getUrl('plugins/homestead/admin/config/export'))
+                        .then(function (data) {
+                            Dashboard.hideLoadingMsg();
+                            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'homestead-config-' + new Date().toISOString().slice(0, 10) + '.json';
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            setTimeout(function () { URL.revokeObjectURL(url); }, 0);
+                            box.innerHTML = '<span class="jpf-dim">Exported. Keep it somewhere you would keep a password.</span>';
+                        }, function () {
+                            Dashboard.hideLoadingMsg();
+                            box.innerHTML = '<span class="jpf-error">Export failed.</span>';
+                        });
+                });
+
+                const file = page.querySelector('#importConfigFile');
+                page.querySelector('#importConfigBtn').addEventListener('click', function () {
+                    file.value = '';
+                    file.click();
+                });
+
+                file.addEventListener('change', function () {
+                    const chosen = file.files && file.files[0];
+                    if (!chosen) return;
+
+                    const reader = new FileReader();
+                    reader.onload = function () {
+                        let parsed;
+                        try {
+                            parsed = JSON.parse(reader.result);
+                        } catch (e) {
+                            box.innerHTML = '<span class="jpf-error">That file is not valid JSON.</span>';
+                            return;
+                        }
+                        // Accepts the export wrapper or a bare configuration, because the
+                        // obvious thing to do with an export is edit it and paste back the
+                        // inner object.
+                        const config = parsed.configuration || parsed;
+                        if (!config || typeof config !== 'object' || !('Mappings' in config || 'mappings' in config)) {
+                            box.innerHTML = '<span class="jpf-error">That does not look like a Homestead export.</span>';
+                            return;
+                        }
+
+                        // a dry run first. Nothing changes until the administrator
+                        // has seen what the import would retire, change and bring back.
+                        const importUrl = function (query) {
+                            return ApiClient.getUrl('plugins/homestead/admin/config/import', query);
+                        };
+                        const post = function (query) {
+                            return ApiClient.ajax({
+                                type: 'POST',
+                                url: importUrl(query),
+                                data: JSON.stringify(config),
+                                contentType: 'application/json',
+                                dataType: 'json'
+                            });
+                        };
+                        previewThenApply(page, box, function () { return post({ dryRun: true }); }, function (hash) { return post({ confirm: true, plan: hash }); });
+                    };
+                    reader.readAsText(chosen);
+                });
+            }
+
+            function bindSessions(page) {
+                const btn = page.querySelector('#refreshSessionsBtn');
+                if (!btn || btn.dataset.bound) return;
+                btn.dataset.bound = '1';
+                btn.addEventListener('click', function () { loadProfileSessions(page); });
+            }
+
+            function loadAuditLogs(page) {
+                const container = page.querySelector('#auditLogsList');
+                if (!container) return;
+
+                const url = ApiClient.getUrl('plugins/homestead/admin/audit-logs');
+                ApiClient.getJSON(url).then(function (logs) {
+                    auditEntries = logs || [];
+                    renderAuditLogs(page);
+                }).catch(function (err) {
+                    console.error("Failed to load audit logs:", err);
+                    container.innerHTML = '<div class="listItem jpf-list-pad jpf-error"><div class="listItemBody">Error loading audit logs.</div></div>';
+                });
+            }
+
+            function setProfileLimit(page, userId, maxProfiles) {
+                Dashboard.showLoadingMsg();
+                const url = ApiClient.getUrl('plugins/homestead/admin/set-profile-limit');
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: url,
+                    data: JSON.stringify({ userId: userId, maxProfiles: maxProfiles }),
+                    contentType: 'application/json'
+                }).then(function () {
+                    loadMappings(page);
+                }).catch(function (err) {
+                    console.error("Failed to update limit:", err);
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Failed to update profile limit.', title: 'Error' });
+                });
+            }
+
+            function resetPin(page, profileId) {
+                Dashboard.showLoadingMsg();
+                const url = ApiClient.getUrl('plugins/homestead/admin/reset-pin');
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: url,
+                    data: JSON.stringify({ profileId: profileId }),
+                    contentType: 'application/json'
+                }).then(function () {
+                    loadMappings(page);
+                }).catch(function (err) {
+                    console.error("Failed to reset PIN:", err);
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Failed to reset PIN. Check the server logs for details.', title: 'Error' });
+                });
+            }
+
+            // ── Avatar library ────────────────────────────────────────────────────
+            // Images are squared and resized here, in the browser, before upload — the
+            // plugin has no server-side image library, and doing it this way keeps it that
+            // way. Two renderings are sent: a master, and a thumbnail for the pickers.
+
+            // Mirrors ImageQualities on the server. The upload is resized here to whatever
+            // the picture quality select says, which is also what the server will accept.
+            const IMAGE_QUALITY_SPECS = {
+                standard: { master: 512, thumb: 128, jpeg: 0.85, mb: 2 },
+                high: { master: 1024, thumb: 256, jpeg: 0.9, mb: 4 },
+                maximum: { master: 2048, thumb: 256, jpeg: 0.92, mb: 8 }
+            };
+
+            function normalizeImageQuality(value) {
+                const v = String(value || '').toLowerCase();
+                return v === 'high' || v === 'maximum' ? v : 'standard';
+            }
+
+            function currentImageSpec() {
+                const select = document.querySelector('#profileImageQuality');
+                return IMAGE_QUALITY_SPECS[normalizeImageQuality(select ? select.value : 'standard')];
+            }
+
+            // Centre-cropped square. The admin is uploading a set of avatars rather than
+            // positioning one picture, so this stays automatic — end users get the crop
+            // editor when they choose one.
+            function squareToDataUrl(img, size, preferPng, jpegQuality) {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const side = Math.min(img.width, img.height);
+                const sx = (img.width - side) / 2;
+                const sy = (img.height - side) / 2;
+                ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                return preferPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', jpegQuality || 0.85);
+            }
+
+            function hasTransparency(img) {
+                try {
+                    const s = 32;
+                    const c = document.createElement('canvas');
+                    c.width = s; c.height = s;
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0, s, s);
+                    const data = ctx.getImageData(0, 0, s, s).data;
+                    for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+                } catch (e) { /* assume opaque */ }
+                return false;
+            }
+
+            function rejectAvatarFile(file) {
+                const name = (file.name || '').toLowerCase();
+                const type = (file.type || '').toLowerCase();
+                // iPhones shoot HEIC by default and only Safari decodes it, so without this
+                // the upload just fails silently on most machines.
+                if (type.includes('heic') || type.includes('heif') || /\.hei[cf]$/.test(name)) {
+                    return 'HEIC photos aren’t supported. Export the photo as JPEG first.';
+                }
+                if (type.includes('svg') || /\.svgz?$/.test(name)) {
+                    return 'SVG isn’t supported. Use a JPEG, PNG, WebP or GIF.';
+                }
+                if (file.size > 25 * 1024 * 1024) return 'That image is over 25 MB. Use a smaller one.';
+                return null;
+            }
+
+            function loadAvatarLibrary(page) {
+                ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('plugins/homestead/avatars'),
+                    dataType: 'json'
+                }).then(function (data) {
+                    const avatars = field(data, 'avatars') || [];
+                    const grid = page.querySelector('#avatarLibraryGrid');
+
+                    if (!avatars.length) {
+                        grid.innerHTML = '<div class="fieldDescription">No avatars yet. Upload some, or turn on Starkfin\'s built-in avatars.</div>';
+                        return;
+                    }
+
+                    grid.innerHTML = avatars.map(function (a) {
+                        const id = field(a, 'id');
+                        const name = field(a, 'displayName') || '';
+                        const thumb = field(a, 'thumbUrl');
+                        const builtIn = field(a, 'isStarter') === true;
+                        return '<div style="text-align:center;">' +
+                            '<div style="position:relative; width:100%; aspect-ratio:1/1; border-radius:50%; overflow:hidden; background:rgba(255,255,255,0.06);">' +
+                            // If the file has gone missing the tile shows a marker rather
+                            // than a broken-image icon, and the count above says why.
+                            '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0.35;font-size:0.75rem;">missing</span>' +
+                            '<img src="' + escapeHtml(pluginAsset(thumb)) + '" alt="" onerror="this.remove()" ' +
+                            'style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;" />' +
+                            '</div>' +
+                            '<div style="font-size:0.8rem; margin-top:6px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(name) + '</div>' +
+                            (builtIn
+                                ? '<div class="fieldDescription" style="margin-top:4px; font-size:0.75rem;">Built-in</div>'
+                                : '<button is="emby-button" type="button" class="raised avatarDeleteBtn" data-id="' + escapeHtml(id) + '" ' +
+                                  'style="margin-top:4px; padding:2px 10px; font-size:0.75rem;">Remove</button>') +
+                            '</div>';
+                    }).join('');
+
+                    grid.querySelectorAll('.avatarDeleteBtn').forEach(function (btn) {
+                        btn.addEventListener('click', function () {
+                            deleteAvatar(page, btn.getAttribute('data-id'));
+                        });
+                    });
+                }).catch(function (err) {
+                    console.error('Failed to load avatar library:', err);
+                });
+            }
+
+            function deleteAvatar(page, id) {
+                // Profiles created from this avatar keep their own copy, so nothing anyone
+                // is using breaks — only the picker loses the option.
+                ApiClient.ajax({
+                    type: 'DELETE',
+                    url: ApiClient.getUrl('plugins/homestead/admin/avatars/' + encodeURIComponent(id))
+                }).then(function () {
+                    loadAvatarLibrary(page);
+                }).catch(function (err) {
+                    console.error('Failed to delete avatar:', err);
+                    Dashboard.alert({ message: 'Could not remove that avatar.', title: 'Error' });
+                });
+            }
+
+            // Resolves when the file has been stored, rejects with a message fit to show.
+            // Separated from the batching below so one bad file in a selection of twenty
+            // reports itself and the rest still upload.
+            function uploadOneAvatar(file) {
+                const reason = rejectAvatarFile(file);
+                if (reason) return Promise.reject(new Error(reason));
+                const spec = currentImageSpec();
+
+                return new Promise(function (resolve, reject) {
+                    const reader = new FileReader();
+                    reader.onerror = function () { reject(new Error('That file could not be read.')); };
+                    reader.onload = function (event) {
+                        const img = new Image();
+                        img.onerror = function () {
+                            reject(new Error('That image format isn’t supported. Save it as a JPEG or PNG first.'));
+                        };
+                        img.onload = function () {
+                            // Canvas work can throw — a zero-dimension decode, or no 2d
+                            // context under memory pressure. An escaping exception here
+                            // would leave this promise unsettled and stall the whole batch.
+                            let payload;
+                            try {
+                                const preferPng = hasTransparency(img);
+                                payload = JSON.stringify({
+                                    image: squareToDataUrl(img, spec.master, preferPng, spec.jpeg),
+                                    thumb: squareToDataUrl(img, spec.thumb, preferPng, spec.jpeg),
+                                    // Filename without its extension is a reasonable default
+                                    // label, and the admin can rename the file to change it.
+                                    displayName: (file.name || 'Avatar').replace(/\.[^.]+$/, '')
+                                });
+                            } catch (e) {
+                                console.error('Avatar resize failed:', e);
+                                reject(new Error('That image could not be resized.'));
+                                return;
+                            }
+
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('plugins/homestead/admin/avatars'),
+                                contentType: 'application/json',
+                                data: payload
+                            }).then(resolve).catch(function (err) {
+                                console.error('Avatar upload failed:', err);
+                                reject(new Error('The server rejected it. It may be over the ' + spec.mb + ' MB limit after resizing, or the picture quality was changed without saving.'));
+                            });
+                        };
+                        img.src = event.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // One at a time, not Promise.all: each upload carries two base64 images, and
+            // firing twenty at once is how you get a queue of rejected requests instead of
+            // twenty avatars.
+            function uploadAvatars(page, files) {
+                const list = Array.prototype.slice.call(files || []);
+                if (!list.length) return;
+
+                const errEl = page.querySelector('#avatarUploadError');
+                const statusEl = page.querySelector('#avatarUploadStatus');
+                const failures = [];
+
+                const setStatus = function (msg) {
+                    statusEl.textContent = msg || '';
+                    statusEl.style.display = msg ? 'block' : 'none';
+                };
+                const setError = function (msg) {
+                    errEl.innerHTML = msg || '';
+                    errEl.style.display = msg ? 'block' : 'none';
+                };
+
+                setError('');
+                Dashboard.showLoadingMsg();
+
+                const step = function (i) {
+                    if (i >= list.length) {
+                        Dashboard.hideLoadingMsg();
+                        setStatus(list.length > 1
+                            ? (list.length - failures.length) + ' of ' + list.length + ' uploaded.'
+                            : '');
+                        if (failures.length) {
+                            setError(failures.map(function (f) {
+                                return escapeHtml(f.name) + ' — ' + escapeHtml(f.reason);
+                            }).join('<br>'));
+                        }
+                        loadAvatarLibrary(page);
+                        loadAvatarHealth(page);
+                        return;
+                    }
+
+                    if (list.length > 1) setStatus('Uploading ' + (i + 1) + ' of ' + list.length + '…');
+
+                    uploadOneAvatar(list[i])
+                        .catch(function (err) {
+                            failures.push({ name: list[i].name || 'That image', reason: err.message });
+                        })
+                        .then(function () { step(i + 1); });
+                };
+
+                step(0);
+            }
+
+            // Imports a folder of pictures that already live on the server.
+            //
+            // The server lists the folder and hands over one file at a time; the resizing
+            // happens here, on a canvas, exactly as it does for an upload. That is what
+            // keeps the plugin free of a server-side image library, and it means every
+            // stored avatar comes out of one code path rather than two.
+            function importAvatarFolder(page) {
+                const pathInput = page.querySelector('#avatarScanPath');
+                const statusEl = page.querySelector('#avatarUploadStatus');
+                const errEl = page.querySelector('#avatarUploadError');
+                const folder = (pathInput.value || '').trim();
+
+                const setStatus = function (msg) {
+                    statusEl.textContent = msg || '';
+                    statusEl.style.display = msg ? 'block' : 'none';
+                };
+                const setError = function (msg) {
+                    errEl.innerHTML = msg || '';
+                    errEl.style.display = msg ? 'block' : 'none';
+                };
+
+                setError('');
+                setStatus('');
+                if (!folder) { setError('Enter a folder path first.'); return; }
+
+                Dashboard.showLoadingMsg();
+                ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('plugins/homestead/admin/avatars/scan', { path: folder }),
+                    dataType: 'json'
+                }).then(function (data) {
+                    const files = field(data, 'files') || [];
+                    if (!files.length) {
+                        Dashboard.hideLoadingMsg();
+                        setError('No pictures in that folder.');
+                        return;
+                    }
+
+                    const failures = [];
+                    const step = function (i) {
+                        if (i >= files.length) {
+                            Dashboard.hideLoadingMsg();
+                            setStatus((files.length - failures.length) + ' of ' + files.length + ' imported.'
+                                + (field(data, 'truncated') ? ' The folder holds more than can be listed at once.' : ''));
+                            if (failures.length) {
+                                setError(failures.map(function (f) {
+                                    return escapeHtml(f.name) + ' — ' + escapeHtml(f.reason);
+                                }).join('<br>'));
+                            }
+                            loadAvatarLibrary(page);
+                            loadAvatarHealth(page);
+                            return;
+                        }
+
+                        const name = field(files[i], 'name');
+                        setStatus('Importing ' + (i + 1) + ' of ' + files.length + '…');
+
+                        // The only hand-rolled request on this page — everything else goes
+                        // through ApiClient.ajax, which builds this header itself. It is
+                        // hand-rolled because the response is wanted as a Blob.
+                        //
+                        // It used to send X-Emby-Token. Jellyfin 12.0 turns legacy
+                        // authorization off by default and migrates existing installs to
+                        // off, and with it off the server reads none of X-Emby-Token,
+                        // X-MediaBrowser-Token, the api_key query parameter, the
+                        // X-Emby-Authorization header, or the `Emby` scheme — see
+                        // AuthorizationContext.GetAuthorizationDictionary. This request
+                        // would have come back 401 and the avatar folder import would have
+                        // stopped working, on 12.0 and on any 10.11 install whose
+                        // administrator had already turned legacy authorization off.
+                        fetch(ApiClient.getUrl('plugins/homestead/admin/avatars/scan/file', { path: folder, name: name }), {
+                            headers: { 'Authorization': authorizationHeader() }
+                        })
+                        .then(function (res) {
+                            if (!res.ok) return res.text().then(serverText).then(function (t) { throw new Error(t || 'could not be read'); });
+                            return res.blob();
+                        })
+                        // A Blob is what the upload path already expects, so the file goes
+                        // through the same checks, resize and encode as a picked one.
+                        .then(function (blob) { return uploadOneAvatar(new File([blob], name, { type: blob.type })); })
+                        .catch(function (err) { failures.push({ name: name, reason: err.message }); })
+                        .then(function () { step(i + 1); });
+                    };
+
+                    step(0);
+                }).catch(function (err) {
+                    Dashboard.hideLoadingMsg();
+                    console.error('Avatar folder scan failed:', err);
+                    setError('That folder could not be read. Check the path as the server sees it.');
+                });
+            }
+
+            // Counts profiles whose stored picture no longer resolves. The images are
+            // fetched by the browser anyway when the picker renders, so this is a cheap
+            // HEAD-style check rather than new server work.
+            function loadAvatarHealth(page) {
+                ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('plugins/homestead/admin/mappings'),
+                    dataType: 'json'
+                }).then(function (data) {
+                    const masters = field(data, 'masterUsers') || [];
+                    const subs = field(data, 'subProfiles') || [];
+                    const all = masters.concat(subs).filter(function (p) {
+                        const img = field(p, 'profileImage');
+                        // Only our own stored images can go missing; a remote URL failing is
+                        // the remote host's problem and not something to report here.
+                        return img && String(img).indexOf('/plugins/homestead/image/') === 0;
+                    });
+
+                    if (!all.length) { page.querySelector('#avatarMissingWarning').style.display = 'none'; return; }
+
+                    let pending = all.length;
+                    const missing = [];
+                    all.forEach(function (p) {
+                        const probe = new Image();
+                        const done = function (ok) {
+                            if (!ok) missing.push(field(p, 'profileName') || 'Unnamed profile');
+                            if (--pending === 0) renderAvatarHealth(page, missing);
+                        };
+                        probe.onload = function () { done(true); };
+                        probe.onerror = function () { done(false); };
+                        probe.src = pluginAsset(field(p, 'profileImage')) + (String(field(p, 'profileImage')).indexOf('?') >= 0 ? '&' : '?') + 'size=thumb';
+                    });
+                }).catch(function () { /* the mappings list has its own error path */ });
+            }
+
+            function renderAvatarHealth(page, missing) {
+                const el = page.querySelector('#avatarMissingWarning');
+                if (!missing.length) { el.style.display = 'none'; return; }
+                el.style.display = 'block';
+                el.innerHTML = '<strong>&#9888;&nbsp; ' + missing.length +
+                    (missing.length === 1 ? ' profile has' : ' profiles have') +
+                    ' a picture that is no longer on disk.</strong><br>' +
+                    escapeHtml(missing.join(', ')) +
+                    '<br><span style="opacity:0.8;">They fall back to the initial and colour, so nothing is broken. ' +
+                    'Set a new picture on each to clear this.</span>';
+            }
+
+            // ── Restricted profiles and plugins (1.1.1) ─────────────────
+            // Every installed plugin, each with "Allow Restricted profiles to make changes",
+            // off by default. Saved on the switch, through admin/restricted-plugins.
+
+            // 1.1.2: saved as it changes, like the plugin switches above.
+            function bindRestrictedMayRequest(page) {
+                const input = page.querySelector('#restrictedMayRequest');
+                const note = page.querySelector('#restrictedMayRequestNote');
+                if (!input || input.getAttribute('data-bound')) return;
+                input.setAttribute('data-bound', '1');
+                input.addEventListener('change', function () {
+                    const wanted = input.checked;
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('plugins/homestead/admin/settings'),
+                        contentType: 'application/json',
+                        data: JSON.stringify({ restrictedMayRequest: wanted })
+                    }).then(function () {
+                        if (note) note.setAttribute('data-saved', wanted ? 'on' : 'off');
+                    }).catch(function () {
+                        input.checked = !wanted;
+                    });
+                });
+            }
+
+            function loadRestrictedPlugins(page) {
+                const box = page.querySelector('#restrictedPluginsList');
+                if (!box) return;
+                ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('plugins/homestead/admin/restricted-plugins'),
+                    dataType: 'json'
+                }).then(function (list) {
+                    box.innerHTML = '';
+                    // 1.1.2: the Seerr request switch, only with Jellyfin Enhanced installed.
+                    const seerrRow = page.querySelector('#restrictedMayRequestRow');
+                    if (seerrRow) seerrRow.hidden = !(list || []).some(function (p) { return /jellyfin enhanced/i.test(String(field(p, 'name') || '')); });
+                    if (!list || !list.length) {
+                        box.textContent = 'No other plugins are installed.';
+                        return;
+                    }
+                    list.forEach(function (p) {
+                        const id = String(field(p, 'pluginId') || '');
+                        const row = document.createElement('div');
+                        row.className = 'checkboxContainer checkboxContainer-withDescription';
+                        const label = document.createElement('label');
+                        const input = document.createElement('input');
+                        input.type = 'checkbox';
+                        input.setAttribute('is', 'emby-checkbox');
+                        input.checked = field(p, 'allowed') === true;
+                        const span = document.createElement('span');
+                        span.textContent = field(p, 'name') || id;
+                        label.appendChild(input);
+                        label.appendChild(span);
+                        const desc = document.createElement('div');
+                        desc.className = 'fieldDescription';
+                        desc.textContent = 'Allow Restricted profiles to make changes';
+                        row.appendChild(label);
+                        row.appendChild(desc);
+                        input.addEventListener('change', function () {
+                            const wanted = input.checked;
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('plugins/homestead/admin/restricted-plugins'),
+                                contentType: 'application/json',
+                                data: JSON.stringify({ pluginId: id, allowed: wanted })
+                            }).then(function () {
+                                desc.textContent = (wanted ? 'Restricted profiles may make changes.' : 'Allow Restricted profiles to make changes.') + ' Saved.';
+                            }).catch(function () {
+                                input.checked = !wanted;
+                                desc.textContent = 'Could not save. Nothing was changed.';
+                            });
+                        });
+                        box.appendChild(row);
+                    });
+                }).catch(function () {
+                    box.textContent = 'Could not read the installed plugins.';
+                });
+            }
+
+            // ── Emergency disable code ────────────────────────────────────────────
+
+            function loadPanicStatus(page) {
+                ApiClient.ajax({
+                    type: 'GET',
+                    url: ApiClient.getUrl('plugins/homestead/admin/panic-status'),
+                    dataType: 'json'
+                }).then(function (data) {
+                    const configured = field(data, 'isConfigured');
+                    const disabled = field(data, 'isCurrentlyDisabled');
+                    const line = page.querySelector('#panicStatusLine');
+                    if (disabled) {
+                        line.innerHTML = '<span style="color:#ff9900; font-weight:600;">Homestead is currently disabled.</span> ' +
+                            'Restart Jellyfin to bring the switcher back.';
+                    } else if (configured) {
+                        line.innerHTML = '<span style="color:#51cf66; font-weight:600;">A code is set.</span> ' +
+                            'Enter it from the link on the profile screen, or press Ctrl+Shift+B on a keyboard.';
+                    } else {
+                        line.textContent = 'No code is set. The feature is off.';
+                    }
+                }).catch(function () {
+                    page.querySelector('#panicStatusLine').textContent = 'Could not read the current status.';
+                });
+            }
+
+            function savePanicCode(page) {
+                const input = page.querySelector('#panicCodeInput');
+                const result = page.querySelector('#panicCodeResult');
+                const code = (input.value || '').trim();
+
+                const show = function (msg, ok) {
+                    result.textContent = msg;
+                    result.style.color = ok ? '#51cf66' : '#ff6b6b';
+                    result.style.display = 'block';
+                };
+
+                if (code && code.length < 10) {
+                    show('The code must be at least 10 characters.', false);
+                    return;
+                }
+
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: ApiClient.getUrl('plugins/homestead/admin/panic-code'),
+                    contentType: 'application/json',
+                    data: JSON.stringify({ code: code })
+                }).then(function () {
+                    input.value = '';
+                    show(code ? 'Code saved. Write it down — it cannot be shown again.' : 'Code cleared. The feature is off.', true);
+                    loadPanicStatus(page);
+                }).catch(function (err) {
+                    console.error('Failed to save the emergency code:', err);
+                    show('The server rejected that code.', false);
+                });
+            }
+
+            // Sends only the six settings this page owns.
+            //
+            // This used to GET the whole PluginConfiguration, change six fields on the copy,
+            // and PUT all of it back — carrying every profile mapping, known device, Homestead
+            // group, avatar library entry and the emergency-disable hash along with it.
+            // Anything that changed while the page was open was overwritten with the state
+            // from before it changed: a profile someone created five minutes ago vanished the
+            // moment an administrator pressed Save, silently, with nothing in the log tying
+            // the two together. The window is as wide as the page has been open.
+            //
+            // POST admin/settings takes the six fields and mutates them in place, so there is
+            // nothing else in the request to lose.
+            function saveConfiguration(page) {
+                // The form is showing defaults, not the settings, until a read has worked.
+                if (!page._configLoaded) {
+                    showConfigLoadError(page, true);
+                    Dashboard.alert({ message: 'The settings did not load, so nothing was saved. Press Try again.', title: 'Error' });
+                    return;
+                }
+
+                // parseInt('-4', 10) is -4, which is truthy, so `|| 5` never caught a negative
+                // — it only caught the empty box. The server rejects out-of-range values too;
+                // clamping here means the common case gets a saved setting rather than an error.
+                const typed = parseInt(page.querySelector('#maxProfiles').value, 10);
+                const maxProfiles = Number.isFinite(typed) ? Math.min(20, Math.max(1, typed)) : 5;
+                page.querySelector('#maxProfiles').value = maxProfiles;
+
+                Dashboard.showLoadingMsg();
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: ApiClient.getUrl('plugins/homestead/admin/settings'),
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        maxProfilesPerUser: maxProfiles,
+                        allowLanPinBypass: page.querySelector('#allowLanPinBypass').checked,
+                        disallowCustomAvatarUploads: page.querySelector('#disallowCustomAvatars').checked,
+                        enableStarterAvatars: page.querySelector('#enableStarterAvatars').checked,
+                        defaultAskOnStartup: page.querySelector('#defaultAskOnStartup').checked,
+                        alwaysStarkfinLook: page.querySelector('#alwaysStarkfinLook').checked,
+                        profileImageQuality: normalizeImageQuality(page.querySelector('#profileImageQuality').value)
+                    })
+                }).then(function () {
+                    Dashboard.hideLoadingMsg();
+                    loadAvatarLibrary(page);
+                    // The client script runs in this same window and in any other tab. Both
+                    // re-read the preferences on these, so the Starkfin look switch takes effect
+                    // without a reload (see _bindSettingsRefresh in profiles.js).
+                    try { window.dispatchEvent(new Event('jpf-settings-changed')); } catch (e) { /* old engine */ }
+                    try { localStorage.setItem('jellyfin_profiles_settings_epoch', String(Date.now())); } catch (e) { /* storage blocked */ }
+                    // A string is a toast, which is how Jellyfin confirms its own settings pages.
+                    // The dialog form always has a title ("Alert" if none is given), and
+                    // jellyfin-web's dialog pads the title off the centre line of its text.
+                    Dashboard.alert('Settings saved.');
+                }).catch(function (err) {
+                    console.error('Failed to save settings:', err);
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Failed to save settings.', title: 'Error' });
+                });
+            }
+
+            document.getElementById('profilesConfigurationPage').addEventListener('pageshow', function () {
+                const page = this;
+                loadConfiguration(page);
+                // pageshow fires more than once for the same element, so every handler on this
+                // page is bound once (dataset.bound).
+                const retryBtn = page.querySelector('#configLoadRetry');
+                if (retryBtn && !retryBtn.dataset.bound) {
+                    retryBtn.dataset.bound = '1';
+                    retryBtn.addEventListener('click', function () { loadConfiguration(page); });
+                }
+
+                page.querySelector('form').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    saveConfiguration(page);
+                    return false;
+                });
+                initTabs(page);
+                bindOrphanScan(page);
+                bindAuditControls(page);
+                bindSessions(page);
+                bindBackup(page);
+                // 1.1.22: reloaded on every visit, like the sessions list.
+                loadBackupCopies(page);
+                loadRetired(page);
+                bindLibraryArt(page);
+                loadLibraryArt(page);
+                loadProfileSessions(page);
+
+                // pageshow can fire more than once for the same element, so guard against
+                // stacking duplicate handlers that would fire several retries per click.
+                page.querySelectorAll('.retryInjectionBtn').forEach(function (btn) {
+                    if (btn.dataset.retryBound) return;
+                    btn.dataset.retryBound = '1';
+                    btn.addEventListener('click', function () { retryInjection(page); });
+                });
+
+                // pageshow can fire repeatedly for the same element, so every handler below
+                // is guarded — otherwise one click would upload the same avatar twice.
+                // The trigger is a button rather than a label wrapping the input, because
+                // is="emby-button" only upgrades a <button>. So it has to forward the click.
+                const avatarUploadBtn = page.querySelector('#avatarUploadBtn');
+                const avatarFolderBtn = page.querySelector('#avatarFolderBtn');
+                if (avatarUploadBtn && !avatarUploadBtn.dataset.bound) {
+                    avatarUploadBtn.dataset.bound = '1';
+                    avatarUploadBtn.addEventListener('click', function () {
+                        const el = page.querySelector('#avatarUploadInput');
+                        if (el) el.click();
+                    });
+                }
+                if (avatarFolderBtn && !avatarFolderBtn.dataset.bound) {
+                    avatarFolderBtn.dataset.bound = '1';
+                    avatarFolderBtn.addEventListener('click', function () {
+                        const el = page.querySelector('#avatarFolderInput');
+                        if (el) el.click();
+                    });
+                }
+
+                const avatarInput = page.querySelector('#avatarUploadInput');
+                if (avatarInput && !avatarInput.dataset.bound) {
+                    avatarInput.dataset.bound = '1';
+                    avatarInput.addEventListener('change', function (e) {
+                        const files = e.target.files;
+                        if (!files || !files.length) return;
+                        uploadAvatars(page, files);
+                        avatarInput.value = '';
+                    });
+                }
+
+                const scanBtn = page.querySelector('#avatarScanBtn');
+                if (scanBtn && !scanBtn.dataset.bound) {
+                    scanBtn.dataset.bound = '1';
+                    scanBtn.addEventListener('click', function () { importAvatarFolder(page); });
+                }
+
+                const folderInput = page.querySelector('#avatarFolderInput');
+                if (folderInput && !folderInput.dataset.bound) {
+                    folderInput.dataset.bound = '1';
+                    folderInput.addEventListener('change', function (e) {
+                        // A folder brings everything in it, so the pictures are picked out
+                        // here. Handing the rest to the uploader would report a failure per
+                        // subtitle file and bury the real result.
+                        const all = Array.prototype.slice.call(e.target.files || []);
+                        const images = all.filter(function (f) {
+                            return /^image\//i.test(f.type || '') || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name || '');
+                        });
+                        folderInput.value = '';
+                        if (!images.length) {
+                            const errEl = page.querySelector('#avatarUploadError');
+                            errEl.textContent = 'No pictures in that folder.';
+                            errEl.style.display = 'block';
+                            return;
+                        }
+                        uploadAvatars(page, images);
+                    });
+                }
+
+                const panicBtn = page.querySelector('#savePanicCode');
+                if (panicBtn && !panicBtn.dataset.bound) {
+                    panicBtn.dataset.bound = '1';
+                    panicBtn.addEventListener('click', function () { savePanicCode(page); });
+                }
+
+            });
+        })();
+    </script>
+</div>

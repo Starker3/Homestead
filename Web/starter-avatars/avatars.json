@@ -1,0 +1,282 @@
+{
+ "version": 1,
+ "note": "The built-in avatars, in picker order. Every app and Homestead ships these PNGs byte-identical; the sha256 is how a server picture is recognised as Starkfin's. Retired (not offered, still recognised and drawn): sunrise, and the Apple-only symbols star, moon, flame, leaf, paw, bolt, crown, game.",
+ "groups": [
+  {
+   "id": "animals",
+   "title": "Animals",
+   "avatars": [
+    {
+     "id": "fox",
+     "name": "Fox",
+     "sha256": "2b35c01d970396f5cfa09977dff5e0279b9f9dc3fb047597cb02f17f8616f350"
+    },
+    {
+     "id": "bear",
+     "name": "Bear",
+     "sha256": "49d134989e8dfba372b7f9bce3ba75ee530f6366908d7d8e45b0f28f1cf2e5d2"
+    },
+    {
+     "id": "owl",
+     "name": "Owl",
+     "sha256": "f91c7dcc3084b9d78c1a84daab0f6e75da6fd37da5d323cfb8073570eff5df78"
+    },
+    {
+     "id": "cat",
+     "name": "Cat",
+     "sha256": "afda3417de2f6aafaa783f5efe27a85f55b9c511bc8f5d240c2db0ae16c7ef60"
+    },
+    {
+     "id": "rabbit",
+     "name": "Rabbit",
+     "sha256": "f382776cfe56a369d6a4352c99bac8f3fb91add396467d12b509c889b2120b55"
+    },
+    {
+     "id": "panda",
+     "name": "Panda",
+     "sha256": "197283ee3a6f2f2ab43dca365f38fc83b52271a9d22e5290d51949e1b3b705bd"
+    },
+    {
+     "id": "frog",
+     "name": "Frog",
+     "sha256": "46ac8934f176ccd99dd478a9982a9139d58685a66ca4511369f4ec74959cf2cc"
+    },
+    {
+     "id": "penguin",
+     "name": "Penguin",
+     "sha256": "04aef22f6291983d2ea3523b8601434bf94118d3df3590d5e0820c33ff903bfd"
+    },
+    {
+     "id": "lion",
+     "name": "Lion",
+     "sha256": "47cd942942fdf55d1bdd93caf4ca08e5fbe51b741af403891da74bd0d614a8a7"
+    },
+    {
+     "id": "tiger",
+     "name": "Tiger",
+     "sha256": "4eeae57cea7557cd57bdbddad1ca8d0c118c35308b4ea99a222937b80d37815a"
+    },
+    {
+     "id": "koala",
+     "name": "Koala",
+     "sha256": "b9b9694fe599f7969ab5187418fb0d11d7fabe97497490d9344438dd9367bd1e"
+    },
+    {
+     "id": "elephant",
+     "name": "Elephant",
+     "sha256": "a05cfd29b22e4aba88051afdf810234e8b5995aa2aeefaaf34b74e2d4cfb3e86"
+    },
+    {
+     "id": "dog",
+     "name": "Dog",
+     "sha256": "ca2c1a78a24a3ea4de1fd3d2edb815be90a9562df14b8dc7aced101cc5eb796c"
+    },
+    {
+     "id": "monkey",
+     "name": "Monkey",
+     "sha256": "34b573e7328f0a6d5df6f5b4958a55d57819419fe1eabb70927f20c1b29d483e"
+    },
+    {
+     "id": "hedgehog",
+     "name": "Hedgehog",
+     "sha256": "44fd60ce0e11cd1ebbf4ac8923ce9f6021d3931ae9e19f446b6c0b3182ab076f"
+    },
+    {
+     "id": "turtle",
+     "name": "Turtle",
+     "sha256": "a8be61e5cc7df536083859cd8d5c94db3fad8bc1e6472f9ddc29c6de48e2c977"
+    }
+   ]
+  },
+  {
+   "id": "fantasy",
+   "title": "Fantasy",
+   "avatars": [
+    {
+     "id": "dragon",
+     "name": "Dragon",
+     "sha256": "ed7124c99627866eeb61d41c963a7bceff62e5203db8bfc9baa2a4cc2fa706fd"
+    },
+    {
+     "id": "unicorn",
+     "name": "Unicorn",
+     "sha256": "f45133708cce5b86950ea4dca534a3c0e7d3ad6fbee97dcf8b58ec3572c2ee77"
+    },
+    {
+     "id": "ghost",
+     "name": "Ghost",
+     "sha256": "664ac8ab3bc31923d7b7ecb00ce764847277d39d69dd1cf0e01ec95a4f4160f4"
+    },
+    {
+     "id": "robot",
+     "name": "Robot",
+     "sha256": "83b77729634895ca9d81d8de99eea3131923d57531bd7c7147746c74d8f01d50"
+    },
+    {
+     "id": "monster",
+     "name": "Monster",
+     "sha256": "cddf88bd29d6bdaf58fa1a4e6e43b38b3ab83e1dad867dbdc1744a7bcd1250bb"
+    },
+    {
+     "id": "dinosaur",
+     "name": "Dinosaur",
+     "sha256": "342fae046f521c9c7db98e7e16d5f9bbdbf6526db8e09314fce6241b2730bf5c"
+    },
+    {
+     "id": "wizard-hat",
+     "name": "Wizard hat",
+     "sha256": "32446f7897689043d8b0e43d357950f8d0a97884ca864be9bf06f78155bc5c25"
+    },
+    {
+     "id": "crystal",
+     "name": "Crystal",
+     "sha256": "e116e0690179f888dbcacc9027225f18ac215d54644fc624f7929c4c55fed5e0"
+    }
+   ]
+  },
+  {
+   "id": "space",
+   "title": "Space",
+   "avatars": [
+    {
+     "id": "rocket",
+     "name": "Rocket",
+     "sha256": "ee7593abdc7f60918666c95d7329545d1c01e4730ed98c1ed050fc9551521a9a"
+    },
+    {
+     "id": "planet",
+     "name": "Planet",
+     "sha256": "411bd0f04d954b5243f5a98282caea49699a2efc42db6fb772fbbac4427e99fe"
+    },
+    {
+     "id": "astronaut",
+     "name": "Astronaut",
+     "sha256": "6d5e636d22bb62516c5e286afd61a208c51d6dd215881a90c203e609108df925"
+    },
+    {
+     "id": "alien",
+     "name": "Alien",
+     "sha256": "45232e40017b9353f239cdb04333560f75fc08bafae287c58225c14e877d4423"
+    },
+    {
+     "id": "comet",
+     "name": "Comet",
+     "sha256": "77472ea09c8970a826a27506ac16ed38ee0f57c11c6a3426716e5b6fc7ca1019"
+    },
+    {
+     "id": "ufo",
+     "name": "UFO",
+     "sha256": "1c95f6eb167071bcabc7596e54be657430951c5a514f74a27ac9d1898ef79721"
+    },
+    {
+     "id": "moon-face",
+     "name": "Moon",
+     "sha256": "f6994508b240a6899669072e0fcc30794ec58c04b2acc444bda43249e70aacea"
+    },
+    {
+     "id": "star-face",
+     "name": "Star",
+     "sha256": "52a27a988b550cb7897deb216477ec7f7d716ad19d581bec2929367a98f84266"
+    }
+   ]
+  },
+  {
+   "id": "nature",
+   "title": "Nature",
+   "avatars": [
+    {
+     "id": "sun",
+     "name": "Sun",
+     "sha256": "24263a70808b3cacf361c6f64c8db44db5a4d8abac87f2c69ed5fd63370091cf"
+    },
+    {
+     "id": "rain-cloud",
+     "name": "Rain cloud",
+     "sha256": "6c21c534cc59192b38f20afa2c249a1ad2a18057d928567d76d3c78f5a1c1e91"
+    },
+    {
+     "id": "rainbow",
+     "name": "Rainbow",
+     "sha256": "7aac66d23be5662349148e5c8fe1edf5c1c3f0de4416b05274b8fa4e42033bc6"
+    },
+    {
+     "id": "cactus",
+     "name": "Cactus",
+     "sha256": "c58f9a22d8bd4f70080cb4c85815a92bab7611f2688b1464767c17a561bc7da8"
+    },
+    {
+     "id": "mushroom",
+     "name": "Mushroom",
+     "sha256": "905df039f0f3391fbbbcd234f4aeaf7a061f0f6524084700eff1bc5b605e5e4f"
+    },
+    {
+     "id": "flower",
+     "name": "Flower",
+     "sha256": "5e8078acc8e6ef80aefc26293fb80dd29e7a5f2ced192ef712ebcf9a41dee88e"
+    },
+    {
+     "id": "tree",
+     "name": "Tree",
+     "sha256": "15d815c545bac7837aabca99096b1c8c34bc8652832582123f8644e5c98e1f7c"
+    },
+    {
+     "id": "snowman",
+     "name": "Snowman",
+     "sha256": "1f81dd9d35e9122ab2a87876dd517faf23fa3782eada73ea16a154d1a7705fe4"
+    }
+   ]
+  },
+  {
+   "id": "food",
+   "title": "Food",
+   "avatars": [
+    {
+     "id": "avocado",
+     "name": "Avocado",
+     "sha256": "9a6f25b005da71a1b3babebb62607da8c0b1e9a3f91b8d7d13187707d779d51a"
+    },
+    {
+     "id": "doughnut",
+     "name": "Doughnut",
+     "sha256": "8af1f1fd08b445d696ccdbe51b77dffb8938d3d0cea984d31e8dc2d63d44b6ce"
+    },
+    {
+     "id": "pizza",
+     "name": "Pizza",
+     "sha256": "76d2ecd06613f3a00df180705996e05f8f6c753d2382bf8d32060e64ebb81416"
+    },
+    {
+     "id": "ice-cream",
+     "name": "Ice cream",
+     "sha256": "f14a30d8ec3425284ba85680f954e4eca180596996faad84408ffc4ddd6382e4"
+    },
+    {
+     "id": "watermelon",
+     "name": "Watermelon",
+     "sha256": "2e6f98c1ba814cf8f37685618529a8f27262dee5aa542b2e3b0e734494b4fd18"
+    },
+    {
+     "id": "cupcake",
+     "name": "Cupcake",
+     "sha256": "f151f0b0434466cd3be092e29df7ae95c021b80569bffd9b7cc0641bac23eefb"
+    },
+    {
+     "id": "taco",
+     "name": "Taco",
+     "sha256": "aa3eff5a7b35a9b6d2e691ac38e2f08f093314d2bb00a9250475fb93581a21f3"
+    },
+    {
+     "id": "strawberry",
+     "name": "Strawberry",
+     "sha256": "4d9bd0f6126155df7e0c0af762894d4d015ef36ae76c077af716a4a2f591332e"
+    }
+   ]
+  }
+ ],
+ "retired": [
+  {
+   "id": "sunrise",
+   "sha256": "6cedbe770c7c2e35673d5d853eec60b873cb5f0ae4a8a749672ba31d4de57933"
+  }
+ ]
+}

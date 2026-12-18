@@ -1,0 +1,34 @@
+# Build output
+bin/
+obj/
+dist/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# VS Code
+.vscode/
+
+# NuGet
+*.nupkg
+*.snupkg
+project.lock.json
+packages/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node and tooling
+node_modules/
+*.log
+
+# Local AI assistant notes, settings and hooks. Kept on the maintainer's machine, not
+# published.
+CLAUDE.md
+.claude/

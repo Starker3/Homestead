@@ -1,0 +1,21 @@
+[
+  {
+    "category": "General",
+    "guid": "68bb3508-b0de-4bd6-891d-af10bcb96bbf",
+    "name": "Homestead",
+    "description": "Homestead for Jellyfin: household profiles on one account, each with its own watch history, parental controls and library access. Based on Bonfire by AHouseOfBards (MIT).",
+    "overview": "Household profiles for Jellyfin.",
+    "owner": "Starker3",
+    "imageUrl": "https://starker3.github.io/Homestead/images/icon.jpg",
+    "versions": [
+      {
+        "version": "1.1.23.0",
+        "changelog": "Homestead 1.1.23 for Jellyfin 12.4.0 (.NET 10): no behaviour change; comments and docs tidied for the public release. See CHANGELOG.md.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Starker3/Homestead/releases/download/v1.1.23/Jellyfin.Plugin.Homestead_1.1.23.zip",
+        "checksum": "61f0c01a0741fed360582f3dbc2de4c7",
+        "timestamp": "2026-12-18T00:00:00Z"
+      }
+    ]
+  }
+]

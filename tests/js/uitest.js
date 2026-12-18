@@ -1,0 +1,198 @@
+// Structural checks for the 1.4.3 UI pass. Nothing renders here — these pin the
+// facts that broke silently last time: a control that lost its remote-reachable
+// wrapper, a handler left bound to markup that no longer exists, an unbalanced
+// container, a CSS rule an inline style outranks.
+const fs = require('fs');
+const vm = require('vm');
+const L = require('./_lib');
+
+let pass = 0;
+const fails = [];
+function ok(cond, label) {
+    if (cond) { pass++; } else { fails.push(label); }
+}
+function has(hay, needle, label) { ok(hay.indexOf(needle) >= 0, label); }
+function hasnt(hay, needle, label) { ok(hay.indexOf(needle) < 0, label); }
+function count(hay, needle) { return hay.split(needle).length - 1; }
+
+// Source plus stylesheet, as plain text. This harness searches for CSS selectors as
+// well as JavaScript, and the stylesheet is Web/styles.css now. Not the served bundle:
+// there the CSS is JSON-encoded, so a selector containing a double quote would never
+// be found.
+const js = L.readSourceAndStyles();
+const html = L.readDashboard();
+
+// The script on its own. Two assertions below are about the FILE — that it parses as
+// JavaScript, and that its line endings are uniform — and neither is true of `js`,
+// which has the stylesheet concatenated onto it for searching. Asserting those against
+// the concatenation reports a CSS rule as a JavaScript syntax error.
+const jsOnly = L.readProfiles();
+
+// ── Both files still parse ─────────────────────────────────────────────────
+try { new vm.Script(jsOnly, { filename: 'profiles.js' }); ok(true, 'profiles.js parses'); }
+catch (e) { fails.push('profiles.js parses: ' + e.message); }
+
+const scriptBody = html.slice(
+    html.indexOf('>', html.indexOf('<script type="text/javascript">')) + 1,
+    html.lastIndexOf('</script>'));
+try { new vm.Script(scriptBody, { filename: 'dashboard-inline' }); ok(true, 'dashboard script parses'); }
+catch (e) { fails.push('dashboard script parses: ' + e.message); }
+
+// Line endings: consistent, and no doubled CR. A '\r\r\n' parses but breaks every
+// later anchor in the file, which is the real hazard here — a scripted edit writing the
+// wrong ending into a file that used the other one.
+//
+// Consistency, not CRLF specifically: this used to assert every LF was part of a CRLF,
+// which is true on a Windows checkout and false on Linux, so it failed the first time CI
+// ran on ubuntu. Which ending a checkout gets is git's business now — see .gitattributes.
+const pureCrlf = count(jsOnly, '\r\n') === count(jsOnly, '\n');
+const pureLf = count(jsOnly, '\r') === 0;
+ok(pureCrlf || pureLf, 'profiles.js line endings are consistent (mixed: '
+    + count(js, '\r\n') + ' CRLF of ' + count(js, '\n') + ' LF)');
+ok(count(js, '\r\r') === 0, 'profiles.js has no doubled CR');
+ok(count(html, '\r\r') === 0, 'dashboard has no doubled CR');
+
+// ── Add profile: a round "+" at the end of the household's row ──────────────
+// 1.1.0 (owner-approved design, 7 Dec): on Who's Watching as well as in Manage Profiles,
+// only for the one who may add profiles, and outside Manage Profiles it asks the main
+// account's PIN first, as Manage Profiles does. Markup, the "everything but the Add card"
+// selector, and the handler.
+ok(count(jsOnly, 'action-add-profile') === 3, 'the Add card has exactly its three references');
+const addRule = (/const canAdd = ([^;]*);/.exec(js) || [])[1] || '';
+ok(/!profileSession/.test(addRule) && /hasLocalMaster/.test(addRule) && /!atLimit/.test(addRule)
+    && /this\.canActAsMain\(\)/.test(addRule),
+    'Add is offered only to the main account, signed in as itself, under its limit');
+const addBlock = js.slice(js.indexOf('if (isLocalGroup) {', js.indexOf('let sectionsHtml')), js.indexOf('sectionsHtml +='));
+has(addBlock, 'cardsHtml += addCard', 'the Add card ends your own household\'s row');
+has(addBlock, 'profiles-limit-notice', 'the limit notice is still shown in Manage Profiles');
+const addClick = js.slice(js.indexOf("const addCard = overlay.querySelector('.action-add-profile');"), js.indexOf("// Homestead: a profile's way to the main account"));
+has(addClick, "if (!this.isManageMode) {", 'from Who\'s Watching the click takes its own path');
+has(addClick, "if (masterRequiresPin) this.promptMasterPinEntry('create', () => this.showAddProfileModal());",
+    'which asks the main account\'s PIN first when it has one');
+
+// ── The picture picker ─────────────────────────────────────────────────────
+hasnt(js, 'profile-image-url', 'the URL input is gone');
+hasnt(js, 'Paste image URL', 'so is its placeholder');
+hasnt(js, 'urlInput', 'and every reference to it');
+hasnt(js, 'form-divider', 'the OR divider went with it, markup and CSS');
+
+has(js, 'id="${prefix}-clear-profile-image-btn"', 'Remove is rendered by the picker');
+ok(count(js, 'clear-profile-image-btn') === 2, 'rendered once, queried once');
+has(js, 'const removeBtn = container.querySelector(`#${prefix}-clear-profile-image-btn`)',
+    'the picker owns the Remove button');
+has(js, "if (removeBtn) removeBtn.style.display = src ? 'inline-flex' : 'none';",
+    'Remove follows the preview, including the first paint');
+has(js, 'if (removeBtn) removeBtn.addEventListener(\'click\', clearPicture);', 'Remove clears');
+has(js, 'clear: clearPicture', 'the returned handle clears the same way');
+// Change picture and Remove must be the same class, or they are two different shapes.
+const actionsBlock = js.slice(js.indexOf('<div class="image-upload-actions">'),
+    js.indexOf('id="${prefix}-picture-sources"'));
+ok(count(actionsBlock, 'profiles-btn btn-secondary image-upload-btn') === 2,
+    'both actions carry the same button class');
+
+// 1.1.0 (avatar picker spec, 7 Dec): "Choose a picture" opens a dialog, not a panel that
+// unfolds in the form. It says so (aria-haspopup), and the dialog has the groups with
+// headings, Surprise me and Done.
+has(js, 'aria-haspopup="dialog" aria-controls="${prefix}-picture-sources"', 'the button says it opens a dialog');
+has(js, 'class="picture-sources picture-dialog-backdrop" role="dialog" aria-modal="true"', 'which is a modal dialog');
+has(js, '<h3 class="picture-source-title picture-group-title">${groupLabel(g.name)}</h3>', 'built-in avatars sit under their group headings');
+has(js, "id=\"${prefix}-picture-done\"", 'Done closes it');
+has(js, "id=\"${prefix}-surprise\"", 'Surprise me is offered');
+has(js, '.picture-sources .avatar-library-grid', 'the grid drops its own frame inside the panel');
+has(js, '.picture-source-block + .picture-source-block', 'sources are separated by a rule');
+
+// ── The library list ───────────────────────────────────────────────────────
+// The wrapper is what makes a checkbox reachable by remote: initTVCheckboxes binds
+// to .library-check-label and OK arrives as Enter, which no native checkbox acts on.
+// 1.1.19 (owner, 13 Dec): per-profile library artwork is removed; the edit form's list is
+// plain ticks, as on Create Profile (tests/js/libartremoved1119.js).
+const rowBlock = js.slice(js.indexOf('<div class="library-checklist" id="edit-library-list">'), js.indexOf('}).join(\'\')', js.indexOf('id="edit-library-list"')));
+has(rowBlock, '<label class="library-check-label">', 'library rows keep the label wrapper');
+has(rowBlock, '<input type="checkbox" class="library-checkbox"', 'the checkbox is inside it');
+// Presence of a hiding rule is not enough: resolve the cascade. Comments out first: a "why"
+// comment sits directly above most rules here, and the naive block regex below would
+// otherwise capture it as part of the selector list.
+const CSS = L.extractCss(js).replace(/\/\*[\s\S]*?\*\//g, '');
+function lastDisplayFor(selector) {
+    const re = /([^{}]+)\{([^{}]*)\}/g;
+    let m, winner = null;
+    while ((m = re.exec(CSS)) !== null) {
+        const sels = m[1].split(',').map(function (x) { return x.trim(); });
+        if (!sels.includes(selector)) continue;
+        const d = /(?:^|;)\s*display\s*:\s*([^;]+)/.exec(m[2]);
+        if (d) winner = d[1].trim();
+    }
+    return winner;
+}
+ok(lastDisplayFor('.picture-sources') === 'none', '.picture-sources resolves to display:none');
+
+// width:100% plus padding overflows a content-box parent. This sheet has no global
+// box-sizing rule, so any padded full-width block has to declare its own.
+ok(/\.picture-sources \{[^}]*box-sizing: border-box;[^}]*padding:/.test(CSS.replace(/\r\n/g, '\n')),
+    'the sources panel is border-box, so padding does not push it out of its card');
+has(js, 'Tick nothing and this profile sees every library your account does.',
+    'the list says what an empty list means');
+
+// ── The admin page ─────────────────────────────────────────────────────────
+// Homestead: the TVs & Apps tab is removed.
+const tabNames = ['general', 'avatars', 'libraryart', 'accounts', 'activity', 'advanced'];
+ok(count(html, 'data-tab="tv"') === 0 && count(html, 'data-panel="tv"') === 0, 'the TVs & Apps tab is gone');
+['enableClientPinLogin', 'enableClientProfileList', 'skipQuickConnectOnKnownDevices'].forEach(function (id) {
+    ok(count(html, id) === 0, 'nothing on the page mentions ' + id);
+});
+tabNames.forEach(function (n) {
+    ok(count(html, 'data-tab="' + n + '"') === 1, 'one tab button for ' + n);
+    ok(count(html, 'data-panel="' + n + '"') === 1, 'one panel for ' + n);
+});
+// Counted against the tab list above rather than a literal, which had to be edited in
+// three places every time a tab was added — and a stale literal is a red harness pointing
+// at working code, which is how a real failure gets waved through.
+const panels = tabNames.length;
+ok(count(html, 'role="tabpanel"') === panels,
+   'every panel is announced as one (' + panels + ')');
+ok(count(html, 'jpf-tab-panel') === panels + 3,
+   'one class per panel, plus the three style rules');
+ok(count(html, ' hidden>') === panels,
+   'panels start hidden; show() opens exactly one');
+// aria-controls must name a real element or the strip lies to a screen reader.
+(html.match(/aria-controls="([^"]+)"/g) || []).forEach(function (m) {
+    const id = m.slice(15, -1);
+    ok(count(html, 'id="' + id + '"') === 1, 'aria-controls points at ' + id);
+});
+has(html, 'if (names.indexOf(start) < 0) start = names[0];',
+    'a stored tab name is checked against the strip, never made into a selector');
+has(html, 'initTabs(page);', 'tabs are initialised on pageshow');
+has(html, 'if (!page.dataset.tabsBound)', 'and repeated pageshows do not stack handlers');
+has(html, '#profilesConfigurationPage .jpf-tab-panel[hidden]', 'hidden panels are hidden explicitly');
+// profiles.js is CRLF and this file is LF, so match across whatever separates them.
+ok(/> \.sectionTitleContainer:first-child \{\s*margin-top: 0 !important;/.test(html),
+    'the 3em section gap is beaten with !important, since it is an inline style');
+
+// The stylesheet must live INSIDE the page element. Outside it, Jellyfin keeps the
+// page and drops the rest, and every rule in it is silently dead — which is how five
+// tabs shipped as bare user-agent buttons.
+ok(html.indexOf('<style>') > html.indexOf('<div id="profilesConfigurationPage"'),
+    'the stylesheet is inside the page element');
+ok(html.indexOf('</style>') < html.indexOf('<div data-role="content">'),
+    'and ahead of the content it styles');
+has(html, 'background-color: transparent;', 'the tab reset kills the UA background');
+has(html, '>General</button>', 'the first tab is General, not Settings inside Settings');
+
+// The banners that say whether the plugin works at all stay outside the tabs.
+const beforeTabs = html.slice(0, html.indexOf('<div class="jpf-tabs"'));
+// 1.1.19: no stale-tag banner; index.html is never written, so there is no tag to go stale.
+['injectionWarningContainer', 'betaNoticeContainer', 'injectionOkContainer']
+    .forEach(function (id) { has(beforeTabs, 'id="' + id + '"', id + ' is above the tabs'); });
+
+// Container balance across the page body: a missed </div> silently swallows a panel.
+// The page's own closing </div> sits after the inline script, so the script is cut
+// out of the middle rather than the tail being thrown away with it.
+const body = html.slice(html.indexOf('<div id="profilesConfigurationPage"')).replace(
+    html.slice(html.indexOf('<script type="text/javascript">'), html.lastIndexOf('</script>')), '');
+const opens = (body.match(/<div\b/g) || []).length;
+const closes = (body.match(/<\/div>/g) || []).length;
+ok(opens === closes, 'div tags balance in the page body (' + opens + ' open, ' + closes + ' close)');
+
+console.log(pass + ' passed, ' + fails.length + ' failed');
+fails.forEach(function (f) { console.log('  FAIL  ' + f); });
+process.exit(fails.length ? 1 : 0);

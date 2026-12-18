@@ -1,0 +1,16 @@
+{
+  "category": "General",
+  "changelog": "Homestead 1.1.0: the screens look like Starkfin and match the Jellyfin theme in use; the nine themes are removed; a new setting, Always use the Starkfin look. See CHANGELOG.md.",
+  "description": "Homestead for Jellyfin: household profiles on one account, each with its own watch history, limits and PIN. Based on Bonfire by AHouseOfBards (MIT).",
+  "guid": "68bb3508-b0de-4bd6-891d-af10bcb96bbf",
+  "name": "Homestead",
+  "overview": "Household profiles for Jellyfin.",
+  "owner": "Starker3",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-07T00:00:00.0000000Z",
+  "version": "1.1.23.0",
+  "status": "Active",
+  "autoUpdate": false,
+  "imagePath": "",
+  "assemblies": []
+}

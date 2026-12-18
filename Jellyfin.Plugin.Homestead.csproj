@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Jellyfin 12.4.0 on .NET 10 only: the plugin builds and ships net10.0 against the
+         12.4.0 packages and nothing else. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Jellyfin.Plugin.Homestead</AssemblyName>
+    <RootNamespace>Jellyfin.Plugin.Homestead</RootNamespace>
+    <Version>1.1.23.0</Version>
+    <!-- Jellyfin requires a purely numeric assembly version, so any pre-release label lives
+         here instead. The plugin reports this string in the API and the dashboard badge, and
+         the settings page shows a pre-release notice whenever it matches -beta/-alpha/-rc.
+         STABLE RELEASE: no suffix. Append "-beta" here (and only here) to mark a build as
+         pre-release; nothing else needs changing. -->
+    <InformationalVersion>1.1.23</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- tests/cs/libraryart drives SafeArtService with fakes of its internal interfaces. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="libraryart" />
+    <InternalsVisibleTo Include="artwork" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Jellyfin.Controller" Version="12.4.0">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Jellyfin.Model" Version="12.4.0">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="Jellyfin.Common" Version="12.4.0">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <!-- JsonDefaults, so anything we add to a Jellyfin API response is serialized by
+         Jellyfin's own rules rather than System.Text.Json's defaults. Its nine converters
+         are not decoration: without them enums become integers and Guids grow dashes, and
+         a client that parses one of those crashes. Runtime-excluded like the rest — the server supplies its own copy. -->
+    <PackageReference Include="Jellyfin.Extensions" Version="12.4.0">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- The SDK globs **/*.cs, so anything under these would be compiled into the plugin.
+       tests\ holds four standalone harness projects; without this the plugin build picks
+       up their Program.cs files and fails on duplicate assembly attributes. -->
+  <ItemGroup>
+    <Compile Remove="scratch\**" />
+    <EmbeddedResource Remove="scratch\**" />
+    <None Remove="scratch\**" />
+    <Compile Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+    <None Remove="tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web/profilesDashboard.html" />
+    <EmbeddedResource Include="Web/profiles.js" />
+    <!-- Spliced into profiles.js as it is served, by ProfilesController.PublishStyles.
+         A real .css file rather than a template literal inside the script: that is what
+         makes the 1.5.2 failure impossible at the language level. -->
+    <EmbeddedResource Include="Web/styles.css" />
+    <!-- the text-only library tile is Jellyfin's collage drawn on this. -->
+    <EmbeddedResource Include="LibraryArt/text-tile-background.png" LogicalName="Jellyfin.Plugin.Homestead.LibraryArt.text-tile-background.png" />
+    <EmbeddedResource Include="Web/i18n/*.json" />
+    <!-- The starter avatars (StarterAvatars.cs): Starkfin's built-in cartoons, byte for byte
+         the apps' own PNGs (see ARTWORK.md). Named explicitly so the resource name does not
+         depend on the folder layout. -->
+    <EmbeddedResource Include="Web/starter-avatars/*.png" LogicalName="Jellyfin.Plugin.Homestead.StarterAvatars.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

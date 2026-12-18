@@ -1,0 +1,2026 @@
+/*
+ * Homestead's client stylesheet.
+ *
+ * This was 1,400 lines living inside a JavaScript template literal, and that cost
+ * two releases: a code comment containing two backticks closed the literal early,
+ * so the file still PARSED — node --check passed — and threw at runtime three calls
+ * into startup, taking the nine steps after it down with it. 1.5.2 and 1.5.3-beta
+ * shipped dead that way.
+ *
+ * A .css file cannot do that. There is no host language left to terminate, so the
+ * failure mode is gone at the language level rather than guarded against.
+ *
+ * It is embedded as its own resource and spliced into the served script by
+ * ProfilesController.PublishStyles, which encodes it as a JSON string literal —
+ * double-quoted and fully escaped — so no character in here can affect the
+ * surrounding JavaScript. Write plain CSS, including backticks if you want them.
+ */
+/* ── The look ──────────────────────────────────────────────────────
+   Homestead's screens match the Jellyfin theme on the page. profiles.js
+   (applyLook, from homesteadLook) reads the background Jellyfin painted
+   and the colour of its primary button, derives every colour below from
+   them and writes the results onto <html> as inline custom properties,
+   which win over these. What is written here is the Starkfin look: the
+   fallback when Jellyfin's background can't be read, what the screens
+   wear when the administrator turns on "Always use the Starkfin look",
+   and what shows in the instant before applyLook first runs.
+
+   Every token is only read by Homestead's own rules, so nothing here
+   reaches the rest of Jellyfin. No colour arithmetic in CSS: the older
+   television browsers have no color-mix, so the tints arrive computed.
+
+   Declared on :root only. applyLook's values are inline on <html>, and a
+   declaration here on body would beat what body inherits from them.
+
+   Fonts are the device's own, as everywhere in Homestead. */
+:root {
+    /* The ground: the gate, the PIN pad, the forms. */
+    --jpf-bg: #0f1528;
+    --jpf-bg-image: linear-gradient(180deg, #141b30 0%, #0b1020 100%);
+    --jpf-gate-bg: linear-gradient(180deg, #141b30 0%, #0b1020 100%) top / cover no-repeat rgb(15, 21, 40);
+    --jpf-scheme: dark;
+
+    /* Opaque panels on that ground, and their edge. */
+    --jpf-panel: #121729;
+    --jpf-panel-2: #171d33;
+    --jpf-border: #232a45;
+    /* The edge of a control (an input, an unticked box): 3:1 on the panels. */
+    --jpf-control-border: #646a7f;
+
+    /* Text, all at least 4.5:1 on the ground and on both panels. */
+    --jpf-text-1: #eef0f7;
+    --jpf-text-2: #b9bfd6;
+    --jpf-text-3: #949ab0;
+    /* The focus ring: 3:1 on everything it can sit on. */
+    --jpf-ring: #eef0f7;
+
+    /* Accent. The fill is the apps' indigo; small accent text uses their lighter
+       one, 6.7:1 or better on the panels (1.1.18). */
+    --jpf-accent: #5d55e7;
+    --jpf-accent-hover: #4f48c4;
+    --jpf-on-accent: #ffffff;
+    --jpf-accent-text: #a09bf5;
+    --jpf-accent-a08: rgba(93, 85, 231, 0.08);
+    --jpf-accent-a18: rgba(93, 85, 231, 0.18);
+    --jpf-accent-a30: rgba(93, 85, 231, 0.3);
+    --jpf-accent-a40: rgba(93, 85, 231, 0.4);
+    --jpf-accent-a50: rgba(93, 85, 231, 0.5);
+
+    /* Washes of the text colour, for hovers and quiet fills. Alphas, so
+       they sit on whichever panel is under them. */
+    --jpf-surface-1: rgba(255, 255, 255, 0.04);
+    --jpf-surface-2: rgba(255, 255, 255, 0.07);
+    --jpf-surface-3: rgba(255, 255, 255, 0.12);
+    --jpf-border-1: rgba(255, 255, 255, 0.1);
+    --jpf-border-2: rgba(255, 255, 255, 0.16);
+    --jpf-border-3: rgba(255, 255, 255, 0.28);
+
+    /* Shadows and scrims are black in every look. */
+    --jpf-shadow-1: rgba(0, 0, 0, 0.2);
+    --jpf-shadow-2: rgba(0, 0, 0, 0.4);
+    --jpf-shadow-3: rgba(0, 0, 0, 0.55);
+    --jpf-scrim: rgba(0, 0, 0, 0.62);
+
+    /* Errors and warnings, 4.5:1 on the panels. The filled danger button
+       (Confirm on a delete) has white text on --jpf-danger-fill. */
+    --jpf-danger: #ff6b6b;
+    --jpf-danger-fill: #c62828;
+    --jpf-danger-fill-hover: #a91f1f;
+    --jpf-warn: #ffa94d;
+
+    /* ── Shape and spacing ───────────────────────────────────
+       50% and 999px are deliberately not tokens: those mean "a circle"
+       and "a pill", which are shapes rather than sizes. Every button is
+       a pill and every picture is a circle. */
+    --jpf-r-sm: 8px;    /* inputs, chips, small controls */
+    --jpf-r-md: 14px;   /* cards, rows                   */
+    --jpf-r-lg: 20px;   /* panels and dialogs            */
+
+    --jpf-gap: 12px;       /* controls sitting in a row */
+    --jpf-gap-lg: 1.25rem; /* sections and button rows  */
+
+    --jpf-w-narrow: 420px; /* PIN and confirm dialogs   */
+    --jpf-w-form: 560px;   /* single-column forms       */
+    --jpf-w-wide: 960px;   /* two-column forms, the gate */
+
+    /* The profile picture on Who's Watching: 140px on a desktop, smaller on
+       a phone (see the 480px query), larger on a television. Not --jpf-tile,
+       which is fitGateToScreen's: that one only exists while the gate is
+       shrunk to fit. */
+    --jpf-pic: 140px;
+}
+
+/* A row you choose: the Settings entries and the switcher's location
+   options. A rounded panel row, as in Starkfin's settings; the chosen one
+   takes an accent edge, the focused one the ring. */
+.jpf-choice {
+    display: flex; gap: var(--jpf-gap); text-align: left; padding: 16px;
+    border-radius: var(--jpf-r-lg); cursor: pointer; box-sizing: border-box;
+    border: 2px solid var(--jpf-border);
+    background: var(--jpf-panel);
+    color: var(--jpf-text-1);
+}
+.jpf-choice:hover {
+    background: var(--jpf-panel-2);
+}
+.jpf-choice:focus {
+    outline: 2px solid var(--jpf-ring);
+    outline-offset: 2px;
+}
+.jpf-choice[aria-checked="true"] {
+    border-color: var(--jpf-accent-text);
+    background: var(--jpf-panel-2);
+}
+.jpf-choice-icon {
+    font-size: 2rem !important;
+    color: var(--jpf-text-2);
+    flex-shrink: 0;
+}
+.jpf-choice[aria-checked="true"] .jpf-choice-icon {
+    color: var(--jpf-accent-text);
+}
+
+/* Administrator-supplied avatar picker.
+   auto-fill rather than a fixed count so it reflows from a phone to a TV
+   without a media query, and scrolls internally instead of pushing the
+   form's buttons off screen when the library is large. */
+/* Change picture and Remove: same class, same height, one group. */
+.image-upload-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+.picture-remove-btn .material-icons {
+    color: var(--jpf-danger);
+}
+.picture-remove-btn:hover, .picture-remove-btn:focus {
+    color: var(--jpf-danger);
+}
+/* Collapsed by default on a profile that already has a picture. When it
+   opens it needs to read as one panel belonging to the button above it —
+   loose controls stacked in the form was the part that looked unfinished. */
+.picture-sources {
+    display: none;
+    flex-direction: column;
+    gap: var(--jpf-gap);
+    width: 100%;
+    min-width: 0;
+    /* Required: width:100% and padding on a content-box element add up
+       to wider than the card. This sheet has no global box-sizing. */
+    box-sizing: border-box;
+    padding: 0.9rem;
+    background: var(--jpf-shadow-1);
+    border: 1px solid var(--jpf-border-1);
+    border-radius: var(--jpf-r-md);
+}
+.picture-sources.is-open {
+    display: flex;
+}
+.picture-source-block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+/* One rule, so a server with uploads locked off does not leave a divider
+   above nothing. */
+.picture-source-block + .picture-source-block {
+    border-top: 1px solid var(--jpf-border-1);
+    padding-top: var(--jpf-gap);
+}
+.picture-source-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--jpf-text-3);
+}
+/* The panel is the box now; a second one inside it was two frames deep. */
+.picture-sources .avatar-library-grid {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+.avatar-library-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: var(--jpf-gap);
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 4px;
+    background: var(--jpf-shadow-1);
+    border-radius: var(--jpf-r-md);
+    border: 1px solid var(--jpf-border-1);
+}
+.avatar-library-item {
+    aspect-ratio: 1 / 1;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--jpf-surface-2);
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.avatar-library-item img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.avatar-library-item:hover,
+.avatar-library-item:focus {
+    border-color: var(--jpf-border-3);
+    transform: scale(1.06);
+    outline: none;
+}
+
+/* Scroll Block */
+body.profiles-no-scroll, html.profiles-no-scroll {
+    overflow: hidden !important;
+    height: 100% !important;
+}
+
+/* Hide loaders behind overlay */
+body.profiles-no-scroll .docloader,
+body.profiles-no-scroll .mainLoader,
+body.profiles-no-scroll .loadingSpinner,
+body.profiles-no-scroll .spinner,
+body.profiles-no-scroll .view-loader,
+body.profiles-no-scroll paper-spinner,
+body.profiles-no-scroll paper-spinner-lite,
+body.profiles-no-scroll [class*="loader"],
+body.profiles-no-scroll [class*="spinner"],
+body.profiles-no-scroll [id*="loader"],
+body.profiles-no-scroll [id*="spinner"] {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+}
+
+/* ── The overlay ──────────────────────────────────────────────────
+   Who's Watching, the PIN pad, Manage Profiles, Settings and the forms
+   are all drawn into this one full-screen layer, on Jellyfin's own
+   background (or the Starkfin navy). */
+#profiles-gate-overlay {
+    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+    background: var(--jpf-bg);
+    background: var(--jpf-gate-bg);
+    z-index: 99999; display: flex; align-items: center; justify-content: center;
+    color: var(--jpf-text-1);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Native controls (selects, scrollbars, the date of a picker) in the
+       look's own scheme. */
+    color-scheme: var(--jpf-scheme);
+    overflow-y: auto; padding: 2rem 0; box-sizing: border-box;
+    opacity: 1; transition: opacity 0.22s ease;
+}
+/* Our own scroll areas get a scrollbar drawn to match them. Two rules,
+   not one, so a browser that does not know one of the forms keeps the
+   other. */
+#profiles-gate-overlay, .create-profile-container {
+    scrollbar-width: thin;
+    scrollbar-color: var(--jpf-border-3) transparent;
+}
+#profiles-gate-overlay::-webkit-scrollbar,
+.create-profile-container::-webkit-scrollbar {
+    width: 8px;
+}
+#profiles-gate-overlay::-webkit-scrollbar-track,
+.create-profile-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+#profiles-gate-overlay::-webkit-scrollbar-thumb,
+.create-profile-container::-webkit-scrollbar-thumb {
+    background: var(--jpf-border-3); border-radius: 999px;
+}
+.profiles-modal-content {
+    text-align: center; max-width: 1200px; width: 90%;
+    display: flex; flex-direction: column; align-items: center;
+    margin: auto;
+}
+.profiles-title {
+    font-size: 2.6rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    color: var(--jpf-text-1);
+    margin: 0 0 2.5rem;
+}
+/* The household's name, small, under "Who's Watching?". */
+.profiles-household {
+    margin: -1.9rem 0 2.5rem;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--jpf-text-2);
+}
+/* No card behind the profiles: they sit on the background, as in the
+   apps. */
+.profiles-home-section {
+    width: 100%;
+    margin-bottom: 2rem;
+}
+/* Only a household that isn't the account's own has one. */
+.profiles-home-header {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 1.25rem;
+}
+.profiles-home-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--jpf-text-2);
+}
+/* Up to six to a row on a desktop, as on the Apple TV: five profiles and Add profile. */
+.profiles-grid {
+    display: flex; flex-wrap: wrap; gap: 2.5rem; justify-content: center; width: 100%;
+    margin: 0 auto;
+}
+
+/* ── A profile: a round picture and its name ──────────────────── */
+.profile-card {
+    display: flex; flex-direction: column; align-items: center;
+    width: 156px;
+    width: calc(var(--jpf-pic) + 16px);
+    cursor: pointer; position: relative;
+    border-radius: var(--jpf-r-md);
+    outline: none;
+}
+.profile-avatar-container {
+    position: relative;
+    width: 140px;
+    width: var(--jpf-pic);
+    height: 140px;
+    height: var(--jpf-pic);
+    margin-top: 8px;
+    border-radius: 50%;
+    transition: transform 0.18s ease;
+}
+.profile-avatar {
+    position: relative;
+    width: 100%; height: 100%; border-radius: 50%;
+    box-sizing: border-box;
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3.4rem; font-size: calc(var(--jpf-pic) / 2.6);
+    font-weight: 600; text-transform: uppercase;
+    /* The initial is drawn on the profile's own colour. */
+    color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: box-shadow 0.18s ease;
+}
+/* Hover and keyboard focus: a ring just outside the circle and a slight
+   lift. The ring is the look's text colour (3:1 or better on the ground);
+   the 3px of ground colour inside it keeps it apart from a picture of the
+   same colour. */
+.profile-card:hover .profile-avatar-container,
+.profile-card:focus .profile-avatar-container {
+    transform: translateY(-4px);
+}
+.profile-card:hover .profile-avatar,
+.profile-card:focus .profile-avatar {
+    box-shadow: 0 0 0 3px var(--jpf-bg), 0 0 0 6px var(--jpf-ring), 0 10px 24px var(--jpf-shadow-2);
+}
+/* Touch has no hover, so without this the first feedback of any kind is
+   the page changing a second or two later. */
+.profile-card:active .profile-avatar-container {
+    transform: scale(0.96);
+}
+
+@keyframes jpfSpin {
+    to { transform: rotate(360deg); }
+}
+/* The chosen profile carries the spinner; everything else steps back so it
+   is obvious which one is being opened and that the rest are not takers. */
+#profiles-gate-overlay.is-switching .profile-card:not(.is-switching),
+#profiles-gate-overlay.is-switching .profiles-footer,
+#profiles-gate-overlay.is-switching .profiles-home-header {
+    opacity: 0.3;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+}
+#profiles-gate-overlay.is-switching .profile-card.is-switching {
+    cursor: progress;
+}
+.profile-card.is-switching .profile-avatar {
+    filter: brightness(0.4);
+    transition: filter 0.2s ease;
+}
+.profile-card.is-switching .profile-avatar-container::after {
+    content: '';
+    position: absolute;
+    /* Longhand rather than the inset shorthand, which is Chrome 87;
+       webOS 5 is 68 and Tizen 6.0 is 76, and a declaration they cannot
+       parse is dropped. */
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: auto;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: #fff;
+    animation: jpfSpin 0.8s linear infinite;
+    z-index: 20;
+    pointer-events: none;
+}
+/* A button that has started something and is waiting for it. The label is
+   kept in place rather than replaced, so the button does not resize. */
+.profiles-btn.is-busy {
+    position: relative;
+    color: transparent !important;
+    pointer-events: none;
+}
+.profiles-btn.is-busy::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    margin: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid var(--jpf-border-3);
+    border-top-color: var(--jpf-text-1);
+    animation: jpfSpin 0.8s linear infinite;
+}
+
+/* ── Cut-out pictures (issue #23) ────────────────────────────────
+   With this on there is no colour and no clip: the picture's own alpha is
+   the shape, so the ring has to follow it. box-shadow always draws the
+   box, so the ring is built from drop-shadow(), which respects alpha. */
+.profile-avatar.is-transparent {
+    background-color: transparent;
+    overflow: visible;
+}
+.profile-avatar.is-transparent img {
+    border-radius: 50%;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.45));
+}
+.profile-card:hover .profile-avatar.is-transparent,
+.profile-card:focus .profile-avatar.is-transparent {
+    box-shadow: none;
+}
+/* Four offsets approximate a stroke around an arbitrary silhouette; CSS
+   has no way to stroke an alpha channel directly. */
+.profile-card:hover .profile-avatar.is-transparent img,
+.profile-card:focus .profile-avatar.is-transparent img {
+    filter:
+        drop-shadow(3px 0 0 var(--jpf-ring))
+        drop-shadow(-3px 0 0 var(--jpf-ring))
+        drop-shadow(0 3px 0 var(--jpf-ring))
+        drop-shadow(0 -3px 0 var(--jpf-ring))
+        drop-shadow(0 8px 16px var(--jpf-shadow-2));
+}
+/* The small circular renderings clip to a circle already, so they only
+   need the colour taken off. */
+.image-upload-preview.is-transparent {
+    background-color: transparent;
+}
+
+.profile-name {
+    margin-top: 0.85rem;
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--jpf-text-2);
+    transition: color 0.18s ease;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    text-align: center;
+    /* Wrap inside the card: a long name, or "Protégé par code PIN" under a
+       small picture, must not widen it into the gap between profiles. */
+    max-width: 100%;
+    overflow-wrap: break-word;
+    line-height: 1.25;
+}
+.profile-card:hover .profile-name,
+.profile-card:focus .profile-name {
+    color: var(--jpf-text-1);
+}
+/* The one you are already in: its name is bright, with "Signed in" in the
+   accent under it. */
+.profile-card.is-current .profile-name {
+    color: var(--jpf-text-1);
+}
+
+.profile-current-badge {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--jpf-accent-text);
+}
+.profiles-limit-notice {
+    font-size: 0.85rem; color: var(--jpf-text-3);
+    font-style: italic; align-self: center; padding: 1rem 0;
+    width: 140px; text-align: center;
+}
+
+/* Small round badges on the circle's edge: a lock for a profile with a
+   PIN, a pencil in Manage Profiles (the lock then moves to the left). A
+   ring of the ground colour keeps each apart from the picture. */
+.profile-badge {
+    position: absolute; bottom: 2%; right: 2%;
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--jpf-panel-2);
+    color: var(--jpf-text-1);
+    box-shadow: 0 0 0 3px var(--jpf-bg);
+    pointer-events: none;
+    z-index: 10;
+}
+.profile-badge svg {
+    width: 16px; height: 16px;
+}
+.profile-card.manage-mode .profile-lock-indicator {
+    right: auto; left: 2%;
+}
+.profile-edit-indicator {
+    background: var(--jpf-text-1);
+    color: var(--jpf-bg);
+}
+
+/* The PIN state, under the name in Manage Profiles. Neither state is an
+   error, so neither gets an error colour. */
+.profile-pin-badge {
+    font-size: 0.75rem; margin-top: 2px; padding: 2px 10px; border-radius: 999px;
+    font-weight: 600; display: inline-flex; align-items: center; gap: 4px;
+    max-width: 100%;
+    text-align: center;
+}
+.profile-pin-badge.locked {
+    background: var(--jpf-surface-3); color: var(--jpf-text-1);
+}
+.profile-pin-badge.unlocked {
+    background: transparent; color: var(--jpf-text-3);
+    border: 1px solid var(--jpf-border-2);
+}
+
+/* Add profile: a round "+" at the end of the row. */
+.add-avatar {
+    background: var(--jpf-surface-3) !important;
+    border: 3px solid var(--jpf-border-2);
+    color: var(--jpf-text-2);
+    text-shadow: none;
+}
+.add-avatar svg {
+    width: 34%; height: 34%;
+}
+.profile-card:hover .add-avatar,
+.profile-card:focus .add-avatar {
+    color: var(--jpf-text-1);
+}
+
+/* Footer and bottom buttons */
+.profiles-footer {
+    margin-top: 3rem; width: 100%; display: flex; justify-content: center;
+    gap: var(--jpf-gap); flex-wrap: wrap;
+}
+/* Equal widths, so the gap between two buttons falls on the centre line,
+   and the row does not resize as labels change. */
+.profiles-footer .profiles-btn {
+    min-width: 11rem;
+}
+/* "Can't get past this screen?": quiet, but text all the same, so 4.5:1. */
+.profiles-panic-link {
+    display: inline-block;
+    background: none; border: none; cursor: pointer;
+    color: var(--jpf-text-3);
+    font-size: 0.8rem; margin-top: 1.5rem; padding: 6px 10px;
+    min-height: 24px;
+    text-decoration: underline;
+    border-radius: var(--jpf-r-sm);
+}
+.profiles-panic-link:focus {
+    outline: 2px solid var(--jpf-ring); outline-offset: 2px;
+}
+
+/* ── The PIN pad ──────────────────────────────────────────────────
+   The profile's round picture, the title, four dots and round digit
+   keys. The real input lies over the dots, invisible, so typing, a
+   remote's number keys, paste and password managers' "ignore" hints all
+   behave as before; the dots only show how many digits are in it. */
+.pin-entry-container {
+    display: flex; flex-direction: column; align-items: center; gap: 1.1rem;
+}
+.pin-avatar {
+    width: 96px; height: 96px;
+    font-size: 2.4rem;
+    flex-shrink: 0;
+}
+.pin-title {
+    font-size: 1.75rem;
+    margin: 0.25rem 0 0;
+}
+.pin-field {
+    position: relative;
+    display: inline-flex;
+    padding: 10px 18px;
+    border-radius: 999px;
+}
+.pin-field.is-focused {
+    box-shadow: 0 0 0 2px var(--jpf-ring);
+}
+.pin-input,
+#profile-pin-input, #master-pin-input {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    margin: 0; padding: 0; border: 0;
+    opacity: 0;
+    font-size: 16px; /* no zoom-on-focus on a phone */
+    cursor: pointer;
+    -webkit-text-security: disc;
+}
+#create-pin-input, #edit-pin-input {
+    -webkit-text-security: disc;
+}
+.pin-dots {
+    display: flex; gap: 18px;
+}
+.pin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    box-sizing: border-box;
+    border: 2px solid var(--jpf-text-2);
+    transition: background-color 0.12s ease;
+}
+.pin-dot.is-filled {
+    background: var(--jpf-text-1);
+    border-color: var(--jpf-text-1);
+}
+.pin-field.is-error .pin-dot {
+    border-color: var(--jpf-danger);
+}
+.pin-error {
+    color: var(--jpf-danger); font-size: 0.95rem; font-weight: 600;
+    text-align: center; max-width: var(--jpf-w-narrow);
+}
+.pin-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    grid-gap: 14px 22px;
+    gap: 14px 22px;
+    justify-content: center;
+    margin-top: 0.25rem;
+}
+.pin-key {
+    width: 64px; height: 64px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: var(--jpf-panel-2);
+    border: 1px solid var(--jpf-border);
+    color: var(--jpf-text-1);
+    font: inherit; cursor: pointer; padding: 0;
+    transition: background-color 0.12s ease, transform 0.08s ease;
+}
+.pin-key-digit {
+    font-size: 1.6rem; font-weight: 500; line-height: 1;
+}
+.pin-key-letters {
+    font-size: 0.55rem; font-weight: 700; letter-spacing: 0.14em;
+    color: var(--jpf-text-2); margin-top: 3px;
+}
+.pin-key:hover {
+    background: var(--jpf-surface-3);
+}
+.pin-key:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--jpf-bg), 0 0 0 4px var(--jpf-ring);
+}
+.pin-key:active {
+    transform: scale(0.94);
+}
+.pin-key-back {
+    background: transparent; border-color: transparent; color: var(--jpf-text-2);
+}
+.pin-key-back svg {
+    width: 28px; height: 28px;
+}
+.pin-actions {
+    display: flex; gap: var(--jpf-gap-lg); margin-top: 0.75rem;
+    width: 100%; max-width: 320px;
+}
+
+/* ── Buttons: every one a pill ────────────────────────────────── */
+.profiles-btn {
+    padding: 10px 24px; border: 1px solid transparent; border-radius: 999px;
+    font-family: inherit;
+    font-weight: 600; font-size: 1rem; line-height: 1.25; cursor: pointer;
+    min-height: 44px; box-sizing: border-box;
+    color: var(--jpf-text-1);
+    background: var(--jpf-panel-2);
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.profiles-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none !important;
+}
+/* Focus: a ring with a gap of the ground colour, on every button. */
+.profiles-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--jpf-bg), 0 0 0 4px var(--jpf-ring);
+}
+.btn-primary {
+    background-color: var(--jpf-accent); color: var(--jpf-on-accent);
+}
+.btn-primary:hover {
+    background-color: var(--jpf-accent-hover);
+}
+/* Manage Profiles, Back, Cancel, Done: a dark pill with a fine edge and
+   full-strength text. It was almost invisible before: grey text at 68% on
+   a 3% white fill. */
+.btn-secondary {
+    background: var(--jpf-panel-2); color: var(--jpf-text-1);
+    border: 1px solid var(--jpf-border-2);
+}
+.btn-secondary:hover {
+    background: var(--jpf-surface-3);
+    border-color: var(--jpf-border-3);
+}
+/* Every row of buttons that ends a screen. The way out is always first,
+   so it is always bottom left; the main action is last, bottom right. */
+.jpf-actions {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: var(--jpf-gap); flex-wrap: wrap;
+}
+.jpf-actions-center {
+    justify-content: center;
+}
+
+/* Who's Watching on start (the switcher settings screen): its two questions sit in a rounded panel, as the
+   sections of the profile forms do. */
+.create-profile-container > .homestead-form-group {
+    background: var(--jpf-panel);
+    border: 1px solid var(--jpf-border);
+    border-radius: var(--jpf-r-lg);
+    padding: 1rem 1.15rem;
+}
+
+/* A household profile is signed in (html.jpf-household-profile): Jellyfin's own
+   password section on the Profile page is not offered (the server refuses those
+   changes anyway). Only the main account and accounts outside a household see it. */
+html.jpf-household-profile .updatePasswordForm,
+html.jpf-household-profile .passwordSection {
+    display: none !important;
+}
+
+/* A Restricted profile (html.jpf-household-restricted) sees on Jellyfin's menu page what
+   the Starkfin apps show it, as an allowlist (1.1.1): Homestead's own section
+   (picture, name, Choose a picture, Switch profile, PIN), Subtitles and Playback.
+   Every other item is hidden, whoever added it (a plugin's included). profiles.js hides
+   anything else that is not a link the same way (.jpf-restricted-hidden). No Sign out,
+   wherever Jellyfin draws one: it would leave the household at Jellyfin's sign-in page,
+   and Switch profile is the way out (as in the apps). Nor Jellyfin Enhanced's section of the
+   navigation drawer, nor any other plugin's side-menu item, unless its main account allowed
+   that item (1.1.2, profiles.js marks it .jpf-keep, and its section
+   .jpf-has-allowed); and in the user dropdown, which a Restricted profile gets only when it was
+   allowed an item there, only Settings and the allowed items (1.1.2.1). Every rule here needs
+   html.jpf-household-restricted: nothing in the dropdown is touched for anyone else. nor Jellyfin's SyncPlay button (joining a group is a change); nor Jellyfin
+   Enhanced's Seerr parts (Discover, Seerr results in search and on detail pages,
+   request buttons). The server refuses each of these changes anyway. The list after
+   .btnLogout is profiles.js syncRestrictedExtras's, selector for selector. 1.1.5: nor another plugin's item in the header, the side menu's list or the home tabs
+   (.jpf-plugin-item, marked by profiles.js), nor a home tab beyond Jellyfin's own two by its
+   link, before the script has looked (Custom Tabs clones #/home?tab=1 there), unless allowed. */
+html.jpf-household-restricted #myPreferencesMenuPage .listItem-border:not(.lnkSubtitlePreferences):not(.lnkPlaybackPreferences):not(.jpf-keep),
+html.jpf-household-restricted .btnLogout,
+html.jpf-household-restricted .headerSyncButton,
+html.jpf-household-restricted button[aria-controls="app-sync-play-menu"],
+html.jpf-household-restricted #je-native-tab-btn-recommendations,
+html.jpf-household-restricted #je-native-tab-link-recommendations,
+html.jpf-household-restricted .je-nav-recommendations-item,
+html.jpf-household-restricted #jellyseerr-search-icon,
+html.jpf-household-restricted .jellyseerr-section,
+html.jpf-household-restricted [data-jellyseerr-section],
+html.jpf-household-restricted .jellyseerr-discovery-section,
+html.jpf-household-restricted .jellyseerr-request-button,
+html.jpf-household-restricted .jellyseerr-button-group,
+html.jpf-household-restricted .MuiDrawer-root .navMenuOption:not(.jpf-keep),
+html.jpf-household-restricted .jellyfinEnhancedSection:not(.jpf-has-allowed),
+html.jpf-household-restricted #app-user-menu .MuiMenuItem-root:not([href^="#/mypreferencesmenu"]):not(.jpf-keep),
+html.jpf-household-restricted #app-user-menu .MuiDivider-root,
+html.jpf-household-restricted .jpf-plugin-item:not(.jpf-keep),
+html.jpf-household-restricted a[href^="#/home?tab="]:not([href="#/home?tab=0"]):not([href="#/home?tab=1"]):not(.jpf-keep),
+html.jpf-household-restricted .jpf-restricted-hidden {
+    display: none !important;
+}
+/* Its settings pages reached by a typed address: the reason, in place of the form. */
+.jpf-restricted-note {
+    max-width: 54em;
+    margin: 1em auto;
+    line-height: 1.5;
+}
+.jpf-restricted-saved {
+    margin: 0.8em 0 0;
+}
+.jpf-restricted-saved.is-error {
+    color: #ff8a80;
+}
+
+/* ── Jellyfin's menu page: Homestead's section (1.1.1) ─────
+   The profile's picture, its name and Choose a picture, in place of Jellyfin's
+   account-name heading, then Switch profile. */
+#myPreferencesMenuPage .jpf-replaced-title {
+    display: none !important;
+}
+.jpf-menu-head {
+    display: flex;
+    align-items: center;
+    gap: 1.1em;
+    margin: 0.4em 0 1em;
+}
+.jpf-menu-avatar {
+    position: relative;
+    overflow: hidden;
+    flex: 0 0 auto;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: #fff;
+}
+.jpf-menu-avatar.is-transparent {
+    background-color: transparent;
+}
+.jpf-menu-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6em;
+    min-width: 0;
+}
+.jpf-menu-name {
+    margin: 0 !important;
+    overflow-wrap: anywhere;
+}
+.jpf-menu-choose {
+    margin: 0 !important;
+    padding: 0.55em 1.2em;
+    border-radius: 999px;
+}
+#myPreferencesMenuPage .jpf-menu-switch,
+#myPreferencesMenuPage .jpf-menu-pin {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    text-decoration: none;
+    color: inherit;
+}
+.jpf-menu-pin .listItemBodyText.secondary {
+    opacity: 0.7;
+    font-size: 0.9em;
+}
+
+/* An administrator outside a household (1.1.1.1): why there are no profiles. */
+.jpf-admin-note {
+    margin: 0.75em 0;
+    opacity: 0.8;
+    font-size: 0.95em;
+    line-height: 1.45;
+}
+.jpf-admin-note-title {
+    margin: 0 0 0.25em;
+}
+.jpf-admin-note-text {
+    margin: 0;
+}
+/* "Forgot the household PIN?" under a household PIN pad (1.1.2). */
+.jpf-pin-forgot {
+    display: block;
+    margin: 1em auto 0;
+    padding: 0.4em 0.8em;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    opacity: 0.8;
+    font: inherit;
+    font-size: 0.9em;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.jpf-pin-forgot:hover,
+.jpf-pin-forgot:focus {
+    opacity: 1;
+}
+.jpf-pin-forgot:focus-visible {
+    opacity: 1;
+}
+
+/* Switch profile at the top of Jellyfin's user dropdown (1.1.2.2): the MUI item's own classes
+   give it its look; the icon is a Material Icons glyph, sized as MUI's icons are, and its focus
+   shows as MUI's focus does (MUI adds Mui-focusVisible only to its own items). */
+.jpf-dropdown-switch-icon {
+    font-size: 1.5rem;
+    line-height: 1;
+}
+#jpf-dropdown-switch:focus {
+    outline: none;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+#jpf-dropdown-switch:focus-visible {
+    outline: none;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Edit Profile: Extra menu items (1.1.2). */
+.jpf-menu-item-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6em;
+    margin: 0.4em 0;
+}
+.jpf-no-flex-gap .jpf-menu-item-row > * + * {
+    margin-left: 0.6em;
+}
+/* 1.1.10: the item's key, small and monospaced, so a reported name can't pass for another item. */
+.jpf-menu-item-key {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    opacity: 0.8;
+    word-break: break-all;
+}
+/* 1.1.7: each item with its Forget button at the end of the row. */
+.jpf-menu-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0 0.6em;
+}
+.jpf-menu-item > .jpf-menu-item-row {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.jpf-no-flex-gap .jpf-menu-item > * + * {
+    margin-left: 0.6em;
+}
+.jpf-menu-item-forget.profiles-btn {
+    flex: 0 0 auto;
+    margin: 0.4em 0;
+    padding: 4px 12px !important;
+    font-size: 0.85rem !important;
+}
+.jpf-menu-item-forget-error {
+    flex-basis: 100%;
+    margin: 0 0 0.4em;
+}
+.jpf-menu-item-name {
+    display: block;
+    font-weight: 600;
+}
+.jpf-menu-item-where,
+.jpf-menu-item-key,
+.jpf-menu-item-note {
+    display: block;
+    margin: 0.1em 0 0;
+}
+
+#profiles-admin-note {
+    flex-basis: 100%;
+    text-align: center;
+}
+
+/* MUI's user Avatar (owned by React) painted with Homestead's picture when Jellyfin has
+   none: profiles.js sets only data-jpf-picture and --jpf-picture on it, never its children,
+   which are hidden here instead (1.1.1.1). */
+.MuiAvatar-root[data-jpf-picture] {
+    --jpf-picture: none; /* the element's own inline value, set by profiles.js, wins */
+    background-image: var(--jpf-picture);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.MuiAvatar-root[data-jpf-picture] > * {
+    visibility: hidden;
+}
+/* 1.1.3: a profile with no picture anywhere shows its letter on its colour on
+   Jellyfin's user button, as on the menu page, not Jellyfin's generic person. An attribute and
+   a custom property on the avatar (MUI's own background is a class, so !important); its
+   children are hidden and the letter is drawn by ::after, never a node of React's. */
+.MuiAvatar-root[data-jpf-initial] {
+    --jpf-initial-color: var(--jpf-accent, #4f5bd5); /* the element's own inline value, set by profiles.js, wins */
+    background-color: var(--jpf-initial-color) !important;
+    /* 1.1.18: dark or white, whichever reads on the colour (profiles.js sets it). */
+    color: #fff;
+    color: var(--jpf-initial-ink, #fff);
+}
+.MuiAvatar-root[data-jpf-initial] > * {
+    visibility: hidden;
+}
+.MuiAvatar-root[data-jpf-initial]::after {
+    content: attr(data-jpf-initial);
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 1.05em;
+    line-height: 1;
+}
+
+/* Jellyfin's user button painted with Homestead's picture, when Jellyfin has none. */
+.headerUserButton.jpf-header-picture {
+    position: relative;
+    overflow: hidden;
+    border-radius: 50%;
+    padding: 0;
+}
+.jpf-header-picture-img,
+.jpf-header-picture-img img {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+/* The picker opened from the menu page or the Profile page: only its dialog shows. */
+.jpf-own-picture-host > .form-group > label,
+.jpf-own-picture-host .image-upload-row {
+    display: none !important;
+}
+
+/* "Change Kids' settings" (1.1.1): the bar across the top while it lasts.
+   1.1.2.4: above Jellyfin's header, never over it. One line, always
+   44px (the text is cut short on a narrow screen), so the header can be moved down by
+   exactly that much: 12.4's modern header is a fixed MUI AppBar at top 0 (OffsetAppBar,
+   with a spacer under it for the page), the legacy one .skinHeader. */
+.jpf-managed-bar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100020;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 6px 16px;
+    padding: 6px max(16px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    background: var(--jpf-accent, #4f5bd5);
+    color: var(--jpf-on-accent, #fff);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-weight: 600;
+    font-size: 0.98rem;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+.jpf-managed-done {
+    font: inherit;
+    padding: 6px 18px;
+    border-radius: 999px;
+    border: 2px solid currentColor;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.jpf-managed-done:focus {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+.jpf-managed-done:focus:not(:focus-visible) {
+    outline: none;
+}
+.jpf-managed-done:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+}
+.jpf-managed-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.jpf-managed-done {
+    flex-shrink: 0;
+}
+html.jpf-managed-session .skinHeader,
+html.jpf-managed-session .MuiAppBar-positionFixed {
+    top: 44px !important;
+}
+/* The side menu, where it is docked beside the page rather than opened over it. */
+html.jpf-managed-session .MuiDrawer-docked .MuiDrawer-paper {
+    top: 44px;
+    height: calc(100% - 44px);
+}
+html.jpf-managed-session body {
+    padding-top: 44px;
+}
+/* Jellyfin's Quick Connect page, for a Restricted profile: the reason, in place of the form. */
+.jpf-qc-note {
+    max-width: 54em;
+    margin: 1em auto;
+    line-height: 1.5;
+}
+
+/* ── The picture dialog (avatar picker spec, 7 Dec) ───────────────
+   "Choose a picture" opens this over the form: the current picture and
+   Surprise me, Starkfin's built-in avatars under their group headings,
+   the administrator's pictures, an upload, and Done. The grid fits the
+   width, up to eight to a row (four on a phone). */
+.picture-sources.picture-dialog-backdrop {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 100005;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--jpf-scrim);
+    align-items: center; justify-content: center;
+    box-sizing: border-box;
+}
+.picture-sources.picture-dialog-backdrop.is-open {
+    display: flex;
+}
+.jpf-dialog.picture-dialog {
+    max-width: 680px;
+    width: 92%;
+    max-height: 88vh;
+    display: flex; flex-direction: column;
+    padding: 20px 24px;
+}
+.picture-dialog-head {
+    display: flex; align-items: center; gap: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--jpf-border);
+}
+.picture-dialog-preview {
+    position: relative;
+    overflow: hidden;
+    width: 88px; height: 88px; font-size: 2.2rem;
+}
+.picture-dialog-heading {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0;
+}
+.picture-dialog-heading .jpf-dialog-title {
+    margin: 0;
+}
+.picture-surprise {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px; font-size: 0.95rem;
+}
+.picture-dialog-body {
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 14px 6px 6px;
+    display: flex; flex-direction: column; gap: 16px;
+}
+.picture-source-title {
+    margin: 0;
+}
+.picture-dialog .avatar-library-grid {
+    grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+    max-height: none;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    padding: 4px;
+}
+.picture-dialog .jpf-actions-end {
+    justify-content: flex-end;
+    padding-top: 14px;
+    border-top: 1px solid var(--jpf-border);
+}
+/* The chosen one: an accent ring just outside the circle. */
+.avatar-library-item[aria-pressed="true"] {
+    border-color: transparent;
+    box-shadow: 0 0 0 2px var(--jpf-panel), 0 0 0 5px var(--jpf-accent-text);
+}
+.avatar-library-item:focus {
+    box-shadow: 0 0 0 2px var(--jpf-panel), 0 0 0 5px var(--jpf-ring);
+}
+.jpf-no-flex-gap .picture-dialog-head > * + * { margin-left: 16px; }
+.jpf-no-flex-gap .picture-dialog-heading > * + * { margin-top: 8px; }
+.jpf-no-flex-gap .picture-dialog-body > * + * { margin-top: 16px; }
+.jpf-no-flex-gap .picture-surprise > * + * { margin-left: 6px; }
+
+/* ── Pop-ups: confirm, alert, prompt, choose, crop, the emergency code ── */
+.jpf-dialog-backdrop {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: var(--jpf-scrim);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.15s ease-out;
+    color: var(--jpf-text-1);
+    color-scheme: var(--jpf-scheme);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.jpf-dialog {
+    background: var(--jpf-panel);
+    border: 1px solid var(--jpf-border);
+    border-radius: var(--jpf-r-lg);
+    padding: 24px;
+    max-width: var(--jpf-w-narrow);
+    width: 90%;
+    box-sizing: border-box;
+    box-shadow: 0 20px 50px var(--jpf-shadow-2);
+    text-align: left;
+}
+.confirm-dialog-content,
+.alert-dialog-content,
+.jpf-dialog-crop {
+    text-align: center;
+}
+.jpf-dialog-scroll {
+    max-height: 86vh; overflow: auto;
+}
+.jpf-dialog-pin {
+    max-width: 380px;
+    text-align: center;
+}
+.jpf-dialog-crop {
+    max-width: 340px;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.jpf-dialog-title {
+    margin: 0 0 12px; color: var(--jpf-text-1);
+    font-size: 1.25rem; font-weight: 700; line-height: 1.3;
+}
+.jpf-dialog-text {
+    color: var(--jpf-text-2); font-size: 0.95rem; line-height: 1.5;
+    margin: 0 0 20px;
+}
+.jpf-dialog-label {
+    display: block; color: var(--jpf-text-2); font-size: 0.85rem; font-weight: 600;
+    margin-bottom: 6px;
+}
+.jpf-dialog-input {
+    display: block;
+    width: 100%; box-sizing: border-box; margin: 0 0 20px;
+    padding: 10px 12px; font-size: 1rem; font-family: inherit;
+    color: var(--jpf-text-1);
+    background: var(--jpf-surface-2);
+    border: 1px solid var(--jpf-control-border);
+    border-radius: var(--jpf-r-sm);
+}
+select.jpf-dialog-input option {
+    background: var(--jpf-panel);
+    color: var(--jpf-text-1);
+}
+.jpf-dialog-input:focus {
+    outline: 2px solid var(--jpf-ring); outline-offset: 2px;
+}
+.jpf-dialog-error {
+    color: var(--jpf-danger); font-size: 0.9rem; font-weight: 600;
+    margin: -12px 0 16px;
+}
+.jpf-dialog .jpf-actions {
+    margin-top: 4px;
+}
+
+/* Profile Creation Form styles */
+/* A column of sections. Below the breakpoint the two of these simply
+   stack, so the phone order is unchanged: Profile, Security,
+   Libraries, Restrictions. */
+.form-col {
+    display: flex; flex-direction: column; gap: 1.5rem;
+    min-width: 0;
+}
+
+/* Two columns once there is room for them. Everything Homestead drew was
+   a phone column whatever the screen — on a desktop this form was a
+   ~440px ribbon with the rest of the window empty, and the Save button
+   several screens below the name field. */
+@media (min-width: 900px) {
+    .create-profile-container.is-two-col {
+        max-width: var(--jpf-w-wide);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        max-height: 85vh;
+    }
+    /* Everything that is not one of the two columns spans both of them.
+       Naming only .profile-dialog-actions left the Create form's button row
+       and its error line as half-width grid items under the left column. */
+    .create-profile-container.is-two-col > *:not(.form-col) {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Laid out like Starkfin's settings: no sheet of its own, just the
+   rounded section panels (.profile-section) on the background. The 8px
+   of side padding keeps a focused control's ring inside the scroll box. */
+.create-profile-container {
+    width: 100%; max-width: var(--jpf-w-form); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 1.25rem;
+    background: transparent;
+    padding: 4px 8px 0;
+    text-align: left; max-height: 75vh; overflow-y: auto;
+}
+.profile-dialog-actions {
+    margin-top: 1rem; display: flex; justify-content: space-between; width: 100%; gap: var(--jpf-gap);
+}
+/* Save used to scroll out of sight. This form is capped at 75vh and
+   scrolls inside itself, so on a phone — and in the single-column
+   layout — the button row sat below the fold. With a mouse you scroll
+   to it without thinking; with a remote there is nothing to flick, so
+   the form simply could not be finished (RDB-2).
+
+   Scoped to the scrolling container on purpose: sticky positions
+   against the nearest scrolling ancestor, and this row only ever
+   appears inside that one. position: sticky is Chrome 56, so it holds
+   on both television baselines.
+
+   The bar is a rounded panel of its own, opaque so the fields do not
+   scroll visibly through the buttons.
+
+   1.1.2.3: a whole card, all four corners and its bottom edge, with
+   12px of space under it (the owner, 8 Dec: it sat flush against the
+   bottom of the scroll box and looked cut off). The space is the
+   container's bottom padding: sticky measures from inside it, so
+   bottom: 0 keeps the card 12px up both while it sticks and at the end
+   of the scroll. The mask hides that 12px strip, so fields scrolling
+   past do not show under the card. -webkit-mask-image is for the
+   television baselines (Chromium 68 and 76). */
+.create-profile-container {
+    padding-bottom: 12px;
+    -webkit-mask-image: linear-gradient(to top, transparent 12px, #000 12px);
+    mask-image: linear-gradient(to top, transparent 12px, #000 12px);
+}
+/* 1.1.18: lifted while the avatar dialog is open, which the mask would clip. */
+.create-profile-container.jpf-picture-open {
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+.create-profile-container > .profile-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0.5rem 0 0;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    background: var(--jpf-panel);
+    border: 1px solid var(--jpf-border);
+    border-radius: var(--jpf-r-lg);
+}
+/* Create's "Choose …" message sits in that bar, between
+   the two buttons, so it is in sight wherever the form is scrolled. */
+/* No margin here: on the TV baselines without flex gap, .jpf-no-flex-gap's
+   rules space the bar's children with margins. */
+.create-profile-container > .profile-dialog-actions .create-error-inline {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 10px;
+}
+.dialog-action-buttons {
+    display: flex; gap: var(--jpf-gap);
+}
+.btn-danger {
+    background: var(--jpf-danger-fill); color: #fff; border-color: transparent;
+}
+/* The trigger, not the confirmation. Delete Profile and Delete Group sat
+   beside Save as equally solid red buttons, so the destructive option
+   carried the same weight as the safe one. btn-danger itself stays filled
+   because it is also the Confirm button on the dialog these open, where
+   loud red is correct — that is the moment you mean it. */
+.btn-danger-quiet {
+    background: transparent; color: var(--jpf-danger);
+    border: 1px solid var(--jpf-danger);
+}
+.btn-danger-quiet:hover {
+    background: var(--jpf-surface-2);
+}
+.btn-danger:hover {
+    background: var(--jpf-danger-fill-hover);
+}
+
+@media (max-width: 480px) {
+    :root {
+        --jpf-pic: 96px;
+    }
+    .profiles-title {
+        font-size: 1.9rem;
+        margin-bottom: 2rem;
+    }
+    .profiles-household {
+        margin-top: -1.5rem;
+    }
+    .profiles-modal-content {
+        width: 92%;
+    }
+    .profiles-grid {
+        gap: 1.75rem 0.85rem;
+    }
+    /* Three to a row on a 390px phone, as in the Starkfin app. */
+    .profile-card {
+        width: calc(var(--jpf-pic) + 8px);
+    }
+    .profile-name {
+        font-size: 1rem;
+    }
+    .profile-badge {
+        width: 28px; height: 28px;
+    }
+    .profile-badge svg {
+        width: 14px; height: 14px;
+    }
+    .pin-keypad {
+        grid-template-columns: repeat(3, 72px);
+    }
+    .pin-key {
+        width: 72px; height: 72px;
+    }
+    /* Stacked, the main action goes on top and the way out at the
+       bottom, which is still the same place on every screen. */
+    .profile-dialog-actions {
+        flex-direction: column-reverse;
+    }
+    .dialog-action-buttons {
+        width: 100%;
+    }
+    .dialog-action-buttons button, #edit-delete-btn {
+        flex: 1;
+        width: 100%;
+        text-align: center;
+    }
+}
+.form-group,
+.homestead-form-group {
+    display: flex; flex-direction: column; gap: 0.5rem;
+}
+.form-group label,
+.homestead-form-group label {
+    font-size: 0.9rem; font-weight: 600; color: var(--jpf-text-2);
+}
+.form-group input[type="text"],
+.homestead-form-group input[type="text"],
+.form-group input[type="password"] {
+    background: var(--jpf-surface-2); border: 1px solid var(--jpf-control-border);
+    border-radius: var(--jpf-r-sm); padding: 10px 12px; color: var(--jpf-text-1); font-size: 1rem;
+    font-family: inherit;
+}
+.form-group input::placeholder,
+.homestead-form-group input::placeholder {
+    color: var(--jpf-text-3);
+    opacity: 1;
+}
+.form-group select {
+    background: var(--jpf-surface-2) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffffff'%3E%3Cpath d='M7 10l5 5 5-5H7z'/%3E%3C/svg%3E") no-repeat right 12px center;
+    background-size: 20px;
+    border: 1px solid var(--jpf-control-border);
+    border-radius: var(--jpf-r-sm); padding: 10px 12px; color: var(--jpf-text-1); font-size: 1rem;
+    font-family: inherit;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    padding-right: 36px;
+}
+/* The arrow, dark on a light look. */
+.jpf-look-light .form-group select {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23111111'%3E%3Cpath d='M7 10l5 5 5-5H7z'/%3E%3C/svg%3E");
+}
+.form-group select option {
+    background-color: var(--jpf-panel);
+    color: var(--jpf-text-1);
+}
+.form-group input:focus, .form-group select:focus {
+    outline: 2px solid var(--jpf-ring); outline-offset: 2px;
+}
+/* Deliberately no max-height and no overflow: a list that scrolled inside a
+   form that also scrolled left a D-pad no way to tell which one it had hold of.
+   Capped at 140px it showed about four libraries of a real server's twenty, in a box that scrolled
+   inside a form that scrolled — so choosing a profile's libraries, the setting that
+   matters most on this form, was the fiddliest thing on it. */
+.library-checklist {
+    background: var(--jpf-surface-2); border-radius: var(--jpf-r-md);
+    padding: 10px; display: flex; flex-direction: column; gap: 0.5rem;
+    border: 1px solid var(--jpf-border-1);
+}
+.library-check-label {
+    display: flex !important; align-items: center !important; gap: 0.6rem; cursor: pointer;
+    font-size: 0.95rem; color: var(--jpf-text-1);
+    border-radius: var(--jpf-r-sm); padding: 4px 8px; margin-left: -8px;
+    transition: background 0.2s, color 0.2s;
+    position: relative !important;
+}
+.library-check-label input {
+    cursor: pointer; accent-color: var(--jpf-accent);
+    position: relative !important;
+    opacity: 1 !important;
+    width: 18px !important;
+    height: 18px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+}
+.library-check-label:hover {
+    background: var(--jpf-surface-2);
+    color: var(--jpf-text-1);
+}
+.library-check-label:focus {
+    background: var(--jpf-surface-2);
+    color: var(--jpf-text-1);
+    outline: 2px solid var(--jpf-ring);
+    outline-offset: 0;
+}
+/* ── Titled sections in the create/edit forms ───────────────────── */
+/* Rounded section panels, as in Starkfin's settings. */
+.profile-section {
+    background: var(--jpf-panel);
+    border: 1px solid var(--jpf-border);
+    border-radius: var(--jpf-r-lg);
+    padding: 1.1rem 1.25rem 1.25rem;
+    margin-bottom: 1.25rem;
+}
+.profile-section-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--jpf-border);
+}
+.profile-section-icon {
+    font-size: 1.35rem;
+    color: var(--jpf-accent-text);
+    flex-shrink: 0;
+    line-height: 1.3;
+}
+.profile-section-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.profile-section-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--jpf-text-1);
+    margin: 0;
+    line-height: 1.3;
+}
+.profile-section-subtitle {
+    font-size: 0.8rem;
+    color: var(--jpf-text-3);
+    line-height: 1.35;
+}
+.profile-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+/* Sections already space their children, so the per-field margin that the
+   flat layout relied on would double up here. */
+.profile-section-body .form-group {
+    margin-bottom: 0;
+}
+
+/* Header row that sits inside a section, e.g. "Enabled Libraries | Select all".
+   Wraps rather than squashing the label on narrow phones. */
+.section-inline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+}
+
+.form-hint-warn {
+    color: var(--jpf-warn) !important;
+}
+.form-error {
+    color: var(--jpf-danger);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-align: center;
+    padding: 8px 12px;
+    background: var(--jpf-panel);
+    border-radius: var(--jpf-r-md);
+    border: 1px solid var(--jpf-danger);
+}
+
+.image-upload-row {
+    display: flex;
+    align-items: center;
+    gap: var(--jpf-gap);
+    flex-wrap: wrap;
+}
+.image-upload-preview {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem; font-weight: bold; text-transform: uppercase;
+    overflow: hidden;
+    border: 2px solid var(--jpf-border-3);
+    flex-shrink: 0;
+}
+.image-upload-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 20px;
+    font-size: 0.95rem;
+    align-self: flex-start;
+}
+
+/* Phones: reclaim horizontal space and stop the section chrome from
+   eating the width the form fields need. */
+@media (max-width: 600px) {
+    .profile-section {
+        padding: 0.85rem 0.8rem 0.9rem;
+        margin-bottom: 1rem;
+        border-radius: var(--jpf-r-md);
+    }
+    .profile-section-body { gap: 0.95rem; }
+    .profile-section-title { font-size: 1rem; }
+    .profile-section-subtitle { font-size: 0.75rem; }
+    .image-upload-btn { width: 100%; }
+}
+
+/* TV / D-pad: the focus ring must be obvious from across a room, and a
+   focused control inside a scrolling section has to scroll itself into
+   view rather than sitting behind a section header. */
+/* The plan asked only that this rule be standalone so that dropping it
+   is harmless. It is standalone — but dropping it is NOT harmless, and
+   checking the shape rather than the consequence nearly let that
+   through. :focus-visible is Chrome 86, so webOS 5 (68) and Tizen 6.0
+   (76) discard the whole rule as an unparseable selector. The one rule
+   written for televisions was the one televisions could not see.
+
+   So: a plain :focus carries the ring on old browsers, and the
+   :not(:focus-visible) rule takes it back off for pointer focus on
+   browsers new enough to tell the difference. That second rule is
+   itself dropped by the old parsers, which is exactly what makes the
+   pair safe — each browser reads only the half it understands. */
+.profile-section :focus {
+    outline: 2px solid var(--jpf-ring);
+    outline-offset: 2px;
+    scroll-margin-top: 4rem;
+    scroll-margin-bottom: 4rem;
+}
+.profile-section :focus:not(:focus-visible) {
+    outline: none;
+}
+.profile-section :focus-visible {
+    outline: 2px solid var(--jpf-ring);
+    outline-offset: 2px;
+    scroll-margin-top: 4rem;
+    scroll-margin-bottom: 4rem;
+}
+
+.tag-editor {
+    display: flex; flex-direction: column; gap: 8px;
+}
+.tag-chip-list {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    background: var(--jpf-surface-2); border-radius: var(--jpf-r-md);
+    border: 1px solid var(--jpf-border-1);
+    padding: 8px; min-height: 40px;
+    max-height: 120px; overflow-y: auto;
+    align-content: flex-start;
+}
+/* The label is an attribute, not a string in here. It was the one piece of
+   user-facing copy in the product that could not be translated: CSS content
+   is not reachable from t(), so a Polish household read one English sentence
+   in the middle of a translated form. validate.js now fails on any content:
+   string literal in this file, so a second one cannot appear. */
+.tag-chip-list[data-empty="true"]::before {
+    content: attr(data-empty-label);
+    font-size: 0.8rem; color: var(--jpf-text-3);
+    align-self: center;
+}
+.tag-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--jpf-surface-3);
+    border: 1px solid var(--jpf-accent-text);
+    color: var(--jpf-text-1); border-radius: 999px;
+    padding: 3px 6px 3px 12px; font-size: 0.85rem;
+    max-width: 100%; word-break: break-word;
+}
+.tag-chip-remove {
+    background: transparent; border: none; color: var(--jpf-text-2);
+    cursor: pointer; font-size: 1rem; line-height: 1;
+    padding: 0; width: 18px; height: 18px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, color 0.2s;
+}
+.tag-chip-remove:hover, .tag-chip-remove:focus {
+    background: var(--jpf-border-3); color: var(--jpf-text-1); outline: none;
+}
+.tag-input-row {
+    display: flex; gap: 8px;
+}
+.tag-input-row .tag-input {
+    flex: 1; min-width: 0;
+}
+.tag-input-row .tag-add-btn {
+    padding: 8px 18px; font-size: 0.9rem; flex-shrink: 0;
+}
+.form-hint {
+    font-size: 0.78rem;
+    color: var(--jpf-text-3);
+    margin-top: -0.2rem;
+    text-align: left;
+    position: relative !important;
+    display: block !important;
+}
+
+/* Keyframe Animations */
+.anim-fade-in {
+    animation: fadeIn 0.4s cubic-bezier(0.165, 0.84, 0.44, 1) forwards;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.96) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+/* Reduced motion: nothing slides, lifts or grows. Fades stay, as they
+   carry no movement. The switch spinner still turns: it is the only thing
+   reporting progress. */
+@media (prefers-reduced-motion: reduce) {
+    .anim-fade-in {
+        animation: none;
+    }
+    .profile-avatar-container,
+    .profile-avatar,
+    .pin-key,
+    .avatar-library-item,
+    .profile-card.is-switching .profile-avatar {
+        transition: none;
+    }
+    .avatar-library-item:hover,
+    .avatar-library-item:focus {
+        transform: none;
+    }
+    .profile-card:hover .profile-avatar-container,
+    .profile-card:focus .profile-avatar-container,
+    .profile-card:active .profile-avatar-container,
+    .pin-key:active {
+        transform: none;
+    }
+}
+
+/* ── The Chromium 68 baseline ─────────────────────────────────────
+   webOS 5 (the LG CX in issue #16) is Chromium 68 and Tizen 6.0 is 76.
+   Everything below is here because a declaration those two cannot parse
+   is dropped silently, and a *rule* they cannot parse is dropped whole.
+
+   The pattern is the one the color-mix block at the top already uses:
+   state the old way first, or guard the new way with @supports. Do not
+   reach for a JavaScript check when the cascade can answer it. */
+
+/* aspect-ratio is Chrome 88, and without it these tiles have no height
+   at all — the avatar library collapses to an empty strip. The old
+   padding-top trick needs the image taken out of flow, so it is guarded
+   rather than layered: on a modern browser none of this applies. */
+@supports not (aspect-ratio: 1 / 1) {
+    .avatar-library-item {
+        position: relative;
+        height: 0;
+        padding-top: 100%;
+    }
+    .avatar-library-item img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+    }
+}
+
+/* ── Flex gap, replaced with margins where it does nothing ────────
+   Flex gap is Chrome 84. On both television baselines every gap on a
+   flex container is ignored and the children sit flush against each
+   other — 34 containers of it, which is most of why the gate looked
+   like bars rather than cards.
+
+   Gated on a measured class, not on @supports. A feature query for
+   gap answers TRUE on Chromium 68, because grid gap shipped in 66 and
+   the query cannot tell the two layout modes apart — so the obvious
+   guard says yes on exactly the devices where flex gap does nothing.
+   See _supportsFlexGap, which measures a probe instead.
+
+   Three shapes, and the third is the awkward one:
+     column        margin-top on every child but the first
+     row           margin-left on every child but the first
+     row + wrap    half the gap on both sides of every child
+
+   Wrapping containers get symmetric half-margins rather than a single
+   trailing margin, because .profiles-grid is centred: a trailing margin
+   would push every row off-centre by half a gap. The cost is half a gap
+   of padding at the container edges, which is invisible next to what it
+   replaces. */
+.jpf-no-flex-gap .picture-sources > * + * { margin-top: var(--jpf-gap); }
+.jpf-no-flex-gap .jpf-menu-head > * + * { margin-left: 1.1em; }
+.jpf-no-flex-gap .jpf-menu-text > * + * { margin-top: 0.6em; }
+.jpf-no-flex-gap .jpf-managed-bar > * + * { margin-left: 10px; }
+.jpf-no-flex-gap .picture-source-block > * + * { margin-top: 8px; }
+.jpf-no-flex-gap .profile-name > * + * { margin-top: 4px; }
+.jpf-no-flex-gap .pin-entry-container > * + * { margin-top: 1.1rem; }
+.jpf-no-flex-gap .pin-dots > * + * { margin-left: 18px; }
+.jpf-no-flex-gap .form-col > * + * { margin-top: 1.5rem; }
+.jpf-no-flex-gap .create-profile-container > * + * { margin-top: 1.25rem; }
+.jpf-no-flex-gap .form-group > * + * { margin-top: 0.5rem; }
+.jpf-no-flex-gap .homestead-form-group > * + * { margin-top: 0.5rem; }
+.jpf-no-flex-gap .jpf-choice > * + * { margin-left: 12px; }
+.jpf-no-flex-gap .jpf-actions > * + * { margin-left: 12px; }
+.jpf-no-flex-gap .library-checklist > * + * { margin-top: 0.5rem; }
+.jpf-no-flex-gap .profile-section-heading > * + * { margin-top: 2px; }
+.jpf-no-flex-gap .profile-section-body > * + * { margin-top: 1.1rem; }
+.jpf-no-flex-gap .tag-editor > * + * { margin-top: 8px; }
+
+.jpf-no-flex-gap .profiles-home-header > * + * { margin-left: 0.75rem; }
+.jpf-no-flex-gap .profile-pin-badge > * + * { margin-left: 4px; }
+.jpf-no-flex-gap .pin-actions > * + * { margin-left: var(--jpf-gap-lg); }
+.jpf-no-flex-gap .profile-dialog-actions > * + * { margin-left: var(--jpf-gap); }
+.jpf-no-flex-gap .dialog-action-buttons > * + * { margin-left: var(--jpf-gap); }
+.jpf-no-flex-gap .library-check-label > * + * { margin-left: 0.6rem; }
+.jpf-no-flex-gap .profile-section-header > * + * { margin-left: 0.7rem; }
+.jpf-no-flex-gap .image-upload-btn > * + * { margin-left: 8px; }
+.jpf-no-flex-gap .tag-chip > * + * { margin-left: 6px; }
+.jpf-no-flex-gap .tag-input-row > * + * { margin-left: 8px; }
+
+.jpf-no-flex-gap .image-upload-actions > * { margin: 0 4px 8px; }
+.jpf-no-flex-gap .profiles-grid > * { margin: 0 1.5rem 2.5rem; }
+.jpf-no-flex-gap .profiles-footer > * {
+    margin: 0 calc(var(--jpf-gap) / 2) var(--jpf-gap);
+}
+.jpf-no-flex-gap .section-inline-header > * { margin: 0 0.25rem 0.5rem; }
+.jpf-no-flex-gap .image-upload-row > * {
+    margin: 0 calc(var(--jpf-gap) / 2) var(--jpf-gap);
+}
+.jpf-no-flex-gap .tag-chip-list > * { margin: 0 3px 6px; }
+
+/* The two gap values that change inside a media query need their
+   fallbacks changed with them, and .profile-dialog-actions also turns
+   into a column there — so its margin has to move axis, not just size.
+   Missing this would leave the dialog buttons stacked and touching on a
+   narrow screen, which is the one place the Save button already had to
+   be rescued (see the sticky rule below). */
+@media (max-width: 480px) {
+    .jpf-no-flex-gap .profiles-grid > * { margin: 0 0.42rem 1.75rem; }
+    .jpf-no-flex-gap .profile-dialog-actions > * + * {
+        margin-left: 0;
+        margin-top: var(--jpf-gap);
+    }
+}
+@media (max-width: 600px) {
+    .jpf-no-flex-gap .profile-section-body > * + * { margin-top: 0.95rem; }
+}
+
+/* ── Television ───────────────────────────────────────────────────
+   Applied when <html> carries jpf-tv; see applyDeviceClasses for how
+   that is decided. The largest breakpoint in this sheet is
+   min-width: 900px, so before this a 1920px television at three metres
+   was handed exactly the layout of a monitor at sixty centimetres.
+
+   Plain pixel values, deliberately. This block exists for Chromium 68
+   and 76, which drop clamp() — sizing the television with the one
+   feature the television cannot parse would be the same mistake twice.
+
+   It is last in the sheet and every selector carries .jpf-tv, so it
+   outranks the rules it overrides on both specificity and order. A
+   rule that is present but outranked has shipped here before. */
+/* .jpf-tv is on <html>, which is :root: same specificity, later in the
+   sheet, so these win. */
+.jpf-tv {
+    --jpf-gap: 20px;
+    --jpf-gap-lg: 2rem;
+    /* 220px on a 1920px set: the size of the circles in Starkfin's own
+       Apple TV picker. */
+    --jpf-pic: 220px;
+}
+.jpf-tv .profiles-grid {
+    gap: 3rem 4rem;
+    max-width: none;
+}
+/* The gate's content was capped at 900px on every screen, so a 1920px
+   television fitted two tiles to a row and four profiles became two rows
+   that ran off the bottom (issue #31). Wider rows first; the tiles only
+   shrink if that is still not enough (fitGateToScreen). */
+.jpf-tv .profiles-modal-content {
+    max-width: 1640px;
+    width: 92%;
+}
+.jpf-no-flex-gap.jpf-tv .profiles-grid > * {
+    margin: 0 2rem 3rem;
+}
+.jpf-tv .profiles-title {
+    font-size: 3.6rem;
+    margin-bottom: 3.5rem;
+}
+.jpf-tv .profiles-household {
+    font-size: 1.4rem;
+    margin-top: -2.75rem;
+    margin-bottom: 3.5rem;
+}
+.jpf-tv .profile-name {
+    font-size: 1.75rem;
+    margin-top: 1.25rem;
+}
+.jpf-tv /* The one you are already in: its name is bright, with "Signed in" in the
+   accent under it. */
+.profile-card.is-current .profile-name {
+    color: var(--jpf-text-1);
+}
+
+.profile-current-badge {
+    font-size: 1rem;
+}
+.jpf-tv .profile-badge {
+    width: 48px; height: 48px;
+}
+.jpf-tv .profile-badge svg {
+    width: 22px; height: 22px;
+}
+/* The ring is thicker at three metres. */
+.jpf-tv .profile-card:focus .profile-avatar {
+    box-shadow: 0 0 0 4px var(--jpf-bg), 0 0 0 9px var(--jpf-ring), 0 14px 30px var(--jpf-shadow-2);
+}
+.jpf-tv .profiles-btn {
+    font-size: 1.5rem;
+    padding: 16px 36px;
+}
+.jpf-tv .pin-keypad {
+    grid-template-columns: repeat(3, 88px);
+}
+.jpf-tv .pin-key {
+    width: 88px; height: 88px;
+}
+.jpf-tv .pin-key-digit {
+    font-size: 2.1rem;
+}
+.jpf-tv .pin-avatar {
+    width: 140px; height: 140px; font-size: 3.4rem;
+}
+.jpf-tv .pin-title {
+    font-size: 2.4rem;
+}
+.jpf-tv .profile-section-title {
+    font-size: 1.6rem;
+}
+.jpf-tv .profile-section-body {
+    gap: 1.8rem;
+}
+.jpf-tv .profile-section {
+    padding: 1.6rem 1.5rem;
+}
+/* Thicker and further out. At three metres a 2px outline sitting 2px
+   from the control is not findable, and finding the focused control is
+   the entire navigation model on a remote. */
+.jpf-tv .profile-section :focus,
+.jpf-tv .profiles-btn:focus,
+.jpf-tv .pin-key:focus,
+.jpf-tv .jpf-choice:focus {
+    outline: 4px solid var(--jpf-ring);
+    outline-offset: 4px;
+}
+/* Kept in a rule of its own, and this is not tidiness. One unparseable
+   selector invalidates the entire comma-separated list — there is no
+   forgiveness before :is() — so folding this into the list above would
+   have deleted the thick television focus ring on precisely the two
+   television browsers it was written for, while looking correct
+   everywhere it was tested. cssbaseline.js fails on it. */
+.jpf-tv .profile-section :focus-visible {
+    outline: 4px solid var(--jpf-ring);
+    outline-offset: 4px;
+}
+
+/* ── The gate, fitted to the screen (issue #31) ───────────────────
+   fitGateToScreen sets --jpf-tile and .jpf-fitted on the gate's content only
+   when the gate would otherwise scroll. Every other screen in the overlay is
+   new markup without the class, so none of them is resized by it. var() and calc() are both Chromium
+   49+, so these hold on the webOS 5 and Tizen sets the .jpf-tv block is for. */
+/* The routine sets the real size inline; this is what the class means without
+   one, so a var() here can never be left with nothing to resolve to. */
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted {
+    --jpf-tile: 140px;
+}
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-grid .profile-avatar-container {
+    width: var(--jpf-tile);
+    height: var(--jpf-tile);
+}
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-grid .profile-card {
+    width: calc(var(--jpf-tile) + 20px);
+}
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-grid .profile-avatar {
+    font-size: calc(var(--jpf-tile) / 2.6);
+}
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-grid {
+    gap: calc(var(--jpf-tile) / 5);
+}
+.jpf-no-flex-gap #profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-grid > * {
+    margin: 0 calc(var(--jpf-tile) / 10) calc(var(--jpf-tile) / 5);
+}
+/* Fitted means space is short, so the gaps around the grid give some back
+   before the tiles have to. 4rem above and below them on a television is
+   170px of a 720px screen. */
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-title {
+    margin-top: 0;
+    margin-bottom: calc(var(--jpf-tile) / 6);
+}
+#profiles-gate-overlay .profiles-modal-content.jpf-fitted .profiles-footer {
+    margin-top: calc(var(--jpf-tile) / 6);
+}

@@ -1,0 +1,497 @@
+/*
+ * What the 500 ms route poll actually costs, per tick.
+ *
+ * `bindEvents` installs `setInterval(doCheck, 500)` with the comment that viewshow,
+ * popstate and hashchange already cover SPA navigation, so the poll is "only a safety net
+ * for rare DOM-mutation scenarios (e.g., video OSD)". That safety net runs twice a second
+ * for the entire life of the page, on every device, including during playback on the
+ * weakest hardware in the house.
+ *
+ * This harness counts the DOM work one tick does on a URL that has not changed — the
+ * overwhelmingly common case, since a person navigates a few times a minute and this runs
+ * 120 times a minute. It instruments document.querySelector / querySelectorAll /
+ * getElementById and the storage reads, then reports per selector so the expensive ones
+ * are named rather than summed.
+ *
+ * Aim it at an older client to see the difference:
+ *
+ *     node tests/js/routetick.js /path/to/old/profiles.js
+ */
+'use strict';
+
+const fs = require('fs');
+const vm = require('vm');
+const L = require('./_lib');
+
+let pass = 0;
+const fails = [];
+function ok(name, cond) {
+    if (cond) { pass++; console.log('  PASS  ' + name); }
+    else { fails.push(name); console.log('  FAIL  ' + name); }
+}
+
+const SRC_PATH = L.profilesPath();
+let src = fs.readFileSync(SRC_PATH, 'utf8');
+const INIT = 'ProfilesPlugin.init();';
+if (src.split(INIT).length - 1 !== 1) {
+    console.error('could not find the single init() call to swap for an export');
+    process.exit(1);
+}
+src = src.replace(INIT, 'globalThis.__PROFILES = ProfilesPlugin;');
+
+// Selectors whose cost is not proportional to the number of matches: the engine cannot
+// use an id/class/tag index and has to walk every element in the document and test each
+// one. On a Jellyfin home screen that is thousands of nodes, twice a second.
+function isFullWalk(sel) {
+    return /\[class\s*[*^$~|]?=/.test(sel) || /\[id\s*[*^$~|]?=/.test(sel);
+}
+
+function build(opts) {
+    opts = opts || {};
+    const counts = { querySelector: 0, querySelectorAll: 0, getElementById: 0,
+                     storageReads: 0, jsonParse: 0, offsetParent: 0 };
+    const selectors = [];
+    const storageKeys = [];
+    const timers = [];
+
+    function makeClassList(set) {
+        set = set || new Set();
+        return {
+            add: c => set.add(c), remove: c => set.delete(c),
+            contains: c => set.has(c),
+            toggle: (c, f) => { const on = f === undefined ? !set.has(c) : !!f;
+                                if (on) set.add(c); else set.delete(c); return on; },
+            _set: set
+        };
+    }
+
+    function makeEl() {
+        // className and classList have to share one set. The plugin assigns
+        // `b.className = 'profiles-floating-fallback focusable'` and then asks
+        // `classList.contains(...)` later — with them separate, the answer was always
+        // false and the measurement was of a state the browser is never in.
+        const classes = new Set();
+        const el = {
+            style: {}, attrs: {}, children: [],
+            classList: makeClassList(classes),
+            get className() { return [...classes].join(' '); },
+            set className(v) {
+                classes.clear();
+                String(v || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+            },
+            addEventListener() {}, removeEventListener() {},
+            appendChild() {}, remove() {}, click() {}, focus() {},
+            getAttribute: k => (k in el.attrs ? el.attrs[k] : null),
+            setAttribute: (k, v) => { el.attrs[k] = v; },
+            removeAttribute: k => { delete el.attrs[k]; },
+            hasAttribute: k => k in el.attrs,
+            contains: () => false,
+            cloneNode: () => makeEl(),
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            get offsetParent() { counts.offsetParent++; return null; },
+            getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0,
+                                            width: 0, height: 0 }),
+            dataset: {},
+            textContent: '', innerHTML: ''
+        };
+        return el;
+    }
+
+    const store = Object.assign({}, opts.storage || {});
+
+    // Elements the code appends, keyed by id. Without this getElementById returns null
+    // forever, so anything the plugin creates once and then reuses looks absent on every
+    // tick and is rebuilt — which measures a state no browser is ever in.
+    const byId = {};
+    function adopt(el) { if (el && el.id) byId[el.id] = el; return el; }
+
+    const sandbox = {
+        console: { log() {}, warn() {}, error() {} },
+        localStorage: {
+            getItem: k => {
+                counts.storageReads++;
+                storageKeys.push(k);
+                return k in store ? store[k] : null;
+            },
+            setItem: (k, v) => { store[k] = v; },
+            removeItem: k => { delete store[k]; }
+        },
+        sessionStorage: {
+            getItem: k => { counts.storageReads++; return null; },
+            setItem() {}, removeItem() {}
+        },
+        navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)', language: 'en' },
+        innerWidth: 1920, innerHeight: 1080,
+        requestAnimationFrame: fn => { timers.push({ fn: fn, ms: 16 }); return timers.length; },
+        setTimeout: (fn, ms) => { timers.push({ fn: fn, ms: ms }); return timers.length; },
+        clearTimeout: id => { if (timers[id - 1]) timers[id - 1].cancelled = true; },
+        setInterval: (fn, ms) => { timers.push({ fn: fn, ms: ms, repeating: true });
+                                   return timers.length; },
+        clearInterval: id => { if (timers[id - 1]) timers[id - 1].cancelled = true; },
+        fetch: () => new Promise(() => {}),   // never resolves: no async work in a tick
+        getComputedStyle: () => ({ backgroundColor: 'rgb(16, 16, 16)', display: 'block' }),
+        history: { pushState() {}, replaceState() {} },
+        JSON: {
+            parse: function (s) { counts.jsonParse++; return JSON.parse(s); },
+            stringify: JSON.stringify
+        },
+        document: {
+            addEventListener() {}, removeEventListener() {},
+            querySelector: sel => { counts.querySelector++; selectors.push(sel); return null; },
+            querySelectorAll: sel => { counts.querySelectorAll++; selectors.push(sel); return []; },
+            getElementById: id => { counts.getElementById++; return byId[id] || null; },
+            // Forces layout in a real browser, so it is counted like offsetParent.
+            elementFromPoint: () => { counts.offsetParent++; return null; },
+            createElement: () => makeEl(),
+            head: { appendChild() {} },
+            body: makeEl(),
+            documentElement: {
+                style: { cssText: '', opacity: '', removeProperty() {}, setProperty() {} },
+                classList: makeClassList(),
+                appendChild: adopt, contains: () => true
+            },
+            contains: () => true
+        },
+        ApiClient: {
+            getCurrentUserId: () => '8e3cdfa5-79a8-4bb9-bd9a-0e96b7dc974a',
+            getUrl: u => '/' + u,
+            serverAddress: () => 'https://jf.local',
+            accessToken: () => 'token',
+            setAuthenticationInfo() {}
+        },
+        Date, Math, Object, Array, String, Number, Boolean, RegExp, Error, Promise, Set, Map
+    };
+    sandbox.addEventListener = function () {};
+    sandbox.removeEventListener = function () {};
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    sandbox.__timers = timers;
+    sandbox.location = { href: opts.href || 'https://jf.local/web/#/home.html',
+                         hash: opts.hash === undefined ? '#/home.html' : opts.hash,
+                         pathname: opts.pathname || '/web/' };
+    sandbox.window.location = sandbox.location;
+
+    vm.createContext(sandbox);
+    new vm.Script(src, { filename: 'profiles.js' }).runInContext(sandbox);
+
+    const plugin = sandbox.__PROFILES;
+
+    // Everything the tick would do asynchronously or to the network is out of scope; what
+    // is being measured is the synchronous DOM work of one tick.
+    plugin.loadSwitcherPrefs = () => {};
+    plugin.validateSessionState = () => {};
+
+    function reset() {
+        Object.keys(counts).forEach(k => { counts[k] = 0; });
+        selectors.length = 0;
+        storageKeys.length = 0;
+    }
+
+    return { plugin, counts, selectors, storageKeys, reset, sandbox };
+}
+
+main();
+function main() {
+
+console.log('\n── What one tick costs on a URL that has not changed ───────────');
+
+const env = build({
+    // Settled: preferences known, artwork loaded. This is the steady state a session
+    // spends essentially all of its time in.
+    storage: {}
+});
+
+const p = env.plugin;
+p._switcherPrefs = { askOnStartup: false, location: 'button' };
+p._panicLinkAvailable = false;
+
+// First tick primes whatever caching exists; the measurement is of the ones after it,
+// which is what 119 of every 120 ticks in a minute actually are.
+p.checkRoute();
+// Gate off and signed in: since 1.6.4.1 the button stands here with no profile session
+// (before, nothing at all was shown and there was no way to switch), so this fixture goes
+// through the header search and starts inside its startup grace. Retire the grace and pay
+// the one-off searches, exactly as the "profile active" section below explains — what is
+// measured is the steady state, and the grace is bounded separately further down.
+p._headerAnchorWaitFrom = 0;
+// 1.1.1: for a few ticks after each route change the profile button and the menu and
+// Profile pages are brought in step (syncHomesteadPages); that window is bounded and
+// measured below. Retired here, as the header grace is: this is the steady state.
+p._homesteadTicks = 0;
+p.checkRoute();
+env.reset();
+
+const TICKS = 100;
+for (let i = 0; i < TICKS; i++) p.checkRoute();
+
+const perTick = {};
+Object.keys(env.counts).forEach(k => { perTick[k] = env.counts[k] / TICKS; });
+
+console.log('  per tick, averaged over ' + TICKS + ':');
+Object.keys(perTick).forEach(function (k) {
+    console.log('    ' + k.padEnd(18) + perTick[k].toFixed(2));
+});
+
+// Named individually. A total says the tick is expensive without saying what to delete.
+const bySelector = {};
+env.selectors.forEach(function (s) { bySelector[s] = (bySelector[s] || 0) + 1; });
+const walks = Object.keys(bySelector).filter(isFullWalk);
+
+console.log('\n  distinct selectors run per tick:');
+Object.keys(bySelector).sort().forEach(function (s) {
+    const n = bySelector[s] / TICKS;
+    console.log('    ' + (isFullWalk(s) ? 'WALK  ' : '      ') + n.toFixed(1) + '  ' + s.slice(0, 88));
+});
+
+console.log('');
+
+ok('no selector forces a full document walk on every tick'
+   + (walks.length ? ' — found ' + walks.length + ': ' + walks.join(' | ').slice(0, 120) : ''),
+   walks.length === 0);
+
+// Enumerated, not counted. A budget of "at most N queries" says the tick got heavier
+// without saying what was added, and lets a cheap one being removed pay for an expensive
+// one being introduced. Each of these is here for a stated reason; anything else on this
+// list is a new cost somebody has to justify.
+const OSD = '.videoOsdBottom, .osdControls, .upNextContainer, .btnExitVideo';
+
+const ALLOWED = {};
+ALLOWED[OSD] = 'the reason the poll exists: playback can start before the URL settles, '
+             + 'and the OSD appearing fires no event.';
+// 1.1.1.1: #app-user-menu is no longer watched. The row it placed went inside MUI's list,
+// which React owns; a household account's user button opens the menu page instead.
+
+Object.keys(bySelector).sort().forEach(function (sel) {
+    ok('the tick runs "' + sel.slice(0, 60) + '" — '
+       + (ALLOWED[sel] || 'NOT on the allowed list'),
+       Object.prototype.hasOwnProperty.call(ALLOWED, sel));
+});
+Object.keys(ALLOWED).forEach(function (sel) {
+    ok('still watches "' + sel.slice(0, 44) + '"',
+       Object.prototype.hasOwnProperty.call(bySelector, sel));
+});
+
+// Exactly once. Twice means two callers asking the same question in one tick, which is
+// part of how this reached five.
+Object.keys(bySelector).forEach(function (sel) {
+    ok('"' + sel.slice(0, 44) + '" runs ' + (bySelector[sel] / TICKS).toFixed(1)
+       + ' times a tick, and should run 1.0', bySelector[sel] === TICKS);
+});
+
+console.log('\n── With a profile actually active, which is the normal case ────');
+
+// The measurement above has no active profile session. Until 1.6.4.1 that mattered a great
+// deal: evaluateFloatingBubbleVisibility returned early without one, so the header search
+// underneath it never ran and the numbers above were of a page with no button on it. With
+// the gate off it now stands regardless; with the gate on it still needs the session the
+// gate provides, and a household using this plugin is signed into a profile essentially
+// all the time, so these numbers are the ones that count.
+const live = build({});
+live.plugin._switcherPrefs = { askOnStartup: false, location: 'button' };
+live.plugin._panicLinkAvailable = false;
+live.plugin.isProfileSessionActive = () => true;
+live.plugin.checkRoute();
+
+// Steady state: the page's few ticks after the route change are spent first.
+live.plugin._homesteadTicks = 0;
+live.plugin.checkRoute();
+
+live.reset();
+for (let i = 0; i < 20; i++) live.plugin.checkRoute();
+
+const liveSels = {};
+live.selectors.forEach(function (s) { liveSels[s] = (liveSels[s] || 0) + 1; });
+const liveWalks = Object.keys(liveSels).filter(isFullWalk);
+const liveTotal = (live.counts.querySelector + live.counts.querySelectorAll) / 20;
+
+console.log('  per tick with a profile active: ' + liveTotal.toFixed(1) + ' document queries');
+Object.keys(liveSels).sort().forEach(function (s) {
+    console.log('    ' + (isFullWalk(s) ? 'WALK  ' : '      ')
+                + (liveSels[s] / 20).toFixed(1) + '  ' + s.slice(0, 84));
+});
+
+ok('no full-document walk while a profile is active'
+   + (liveWalks.length ? ' — found: ' + liveWalks.join(' | ').slice(0, 110) : ''),
+   liveWalks.length === 0);
+
+// Every selector here is one the browser resolves twice a second for the whole session.
+// A selector that cannot match anything is pure cost, and there were five of them in the
+// header search alone.
+// The OSD watch and the user menu. Against 1.5.6 this was ten, two of them full-document
+// walks (the floating button's header search, removed in 1.1.5).
+ok('a tick with a profile active runs two document queries, the OSD watch and the user menu ('
+   + liveTotal.toFixed(1) + ')', liveTotal <= 2);
+
+// The header search belonged to Homestead's floating button, removed in 1.1.5.
+live.reset();
+for (let i = 0; i < 5; i++) live.plugin.checkRoute();
+ok('no header search runs (1.1.1: there is no floating button)', !live.selectors.some(s => /headerRight|skinHeader|headerTop/.test(s)));
+
+console.log('\n── The profile button and the menu page, after a route change ───');
+
+// Bounded: a few ticks after each route change, then nothing until the next one.
+const pages = build({ hash: '#/mypreferencesmenu', storage: {
+    'jellyfin_profiles_cached_list': JSON.stringify([{ profileUserId: '8e3cdfa579a84bb9bd9a0e96b7dc974a', profileName: 'Sam', isMaster: false, profileType: 'Full' }])
+} });
+pages.plugin._panicLinkAvailable = false;
+pages.reset();
+for (let i = 0; i < 20; i++) pages.plugin.checkRoute();
+const pageSels = {};
+pages.selectors.forEach(function (s) { pageSels[s] = (pageSels[s] || 0) + 1; });
+ok('on the menu page, the page is looked for after the route change ('
+   + (pageSels['#myPreferencesMenuPage'] || 0) + ' ticks)', (pageSels['#myPreferencesMenuPage'] || 0) >= 1);
+ok('and for a bounded number of ticks, not for ever', (pageSels['#myPreferencesMenuPage'] || 0) <= 8);
+ok('the profile button too, within the same window', (pageSels['.headerUserButton'] || 0) <= 8);
+
+console.log('\n── Menu mode still gets its rows re-asserted ───────────────────');
+
+// The saving above comes from a guard: in button mode there is no row to place, so the
+// menus are not queried at all. That guard must not also silence menu mode, where React
+// rebuilding a menu is the whole reason the poll touches it — and a menu opens on a click
+// that changes no URL, so nothing else would notice.
+const menuEnv = build({});
+menuEnv.plugin._switcherPrefs = { askOnStartup: false, location: 'menu' };
+menuEnv.plugin._panicLinkAvailable = false;
+menuEnv.plugin.checkRoute();
+menuEnv.reset();
+for (let i = 0; i < 10; i++) menuEnv.plugin.checkRoute();
+
+const menuSels = {};
+menuEnv.selectors.forEach(function (s) { menuSels[s] = (menuSels[s] || 0) + 1; });
+
+ok('the user menu is never queried (1.1.1.1: nothing of ours goes into React\'s list)',
+   !menuSels['#app-user-menu']);
+ok('and still watches for playback', menuSels[OSD] === 10);
+ok('the preferences page is not queried on every tick (1.1.1: only after a route change)',
+   !menuSels['#myPreferencesMenuPage']);
+
+ok('an unchanged tick parses no JSON (' + perTick.jsonParse.toFixed(2) + ')',
+   perTick.jsonParse === 0);
+
+ok('an unchanged tick forces no layout (' + perTick.offsetParent.toFixed(2)
+   + ' offsetParent reads)', perTick.offsetParent === 0);
+
+// Storage is a synchronous main-thread call. Two remain, both from _readSessionMirror's
+// fallback for a page still carrying an older head script — see the comment there before
+// removing them. Anything beyond that is new.
+const keys = [...new Set(env.storageKeys)];
+console.log('  storage keys read per tick: ' + (keys.join(', ') || 'none'));
+ok('an unchanged tick reads only the switching flag (' + perTick.storageReads.toFixed(2)
+   + ' reads of: ' + (keys.join(', ') || 'nothing') + ')',
+   keys.length <= 1 && (keys.length === 0 || keys[0] === 'jpf-sw'));
+
+// A device told to keep its own answer to the startup question stores that answer in
+// localStorage, and shouldAskOnStartup — which the home route calls on every tick — is
+// what reads it. Read straight through, that is a synchronous storage call and a
+// JSON.parse twice a second forever, on the device most likely to be the weakest in the
+// house. It has to be cached after the first tick like everything else here.
+const withDevice = build({
+    storage: {
+        // Filed under the sandbox's signed-in user, normalised the way the client does.
+        'jellyfin_profiles_device_gate': JSON.stringify({
+            '8e3cdfa579a84bb9bd9a0e96b7dc974a': { synced: false, askOnStartup: false }
+        })
+    }
+});
+withDevice.plugin._switcherPrefs = { askOnStartup: true, location: 'button' };
+withDevice.plugin._panicLinkAvailable = false;
+
+withDevice.plugin.checkRoute();          // primes whatever caching exists
+// Proves the entry is actually in play. Without this the measurement below could be of a
+// device that never had an answer of its own, which costs nothing whatever the code does.
+ok('the device answer is the one in force for this measurement',
+   withDevice.plugin.shouldAskOnStartup() === false
+   && withDevice.plugin._switcherPrefs.askOnStartup === true);
+
+withDevice.reset();
+for (let i = 0; i < TICKS; i++) withDevice.plugin.checkRoute();
+const deviceKeys = [...new Set(withDevice.storageKeys)];
+ok('a device with its own answer still reads no extra storage per tick ('
+   + (withDevice.counts.storageReads / TICKS).toFixed(2) + ' reads of: '
+   + (deviceKeys.join(', ') || 'nothing') + ')',
+   deviceKeys.length <= 1 && (deviceKeys.length === 0 || deviceKeys[0] === 'jpf-sw'));
+ok('and parses no JSON per tick ('
+   + (withDevice.counts.jsonParse / TICKS).toFixed(2) + ')',
+   withDevice.counts.jsonParse === 0);
+
+console.log('\n── But it still notices the things it exists to notice ─────────');
+
+// The poll is not decoration. It is the only thing that sees these, because none of them
+// fires an event: dropping the work must not drop the watch.
+const moved = build({});
+moved.plugin._switcherPrefs = { askOnStartup: false, location: 'button' };
+moved.plugin._panicLinkAvailable = false;
+moved.plugin.checkRoute();
+moved.reset();
+
+// A navigation the events might have missed.
+moved.sandbox.location.hash = '#/videoosd.html';
+moved.sandbox.location.href = 'https://jf.local/web/#/videoosd.html';
+moved.plugin.checkRoute();
+ok('a changed URL is still fully re-evaluated ('
+   + (moved.counts.querySelector + moved.counts.querySelectorAll) + ' queries)',
+   (moved.counts.querySelector + moved.counts.querySelectorAll) > 0);
+ok('and the route type is updated (' + moved.plugin._lastRouteType + ')',
+   moved.plugin._lastRouteType === 'videoosd');
+
+// Preferences that have not arrived yet must keep being retried, or the gate never
+// appears on the first home screen after a fresh sign-in.
+const unsettled = build({});
+unsettled.plugin._switcherPrefs = null;
+unsettled.plugin._panicLinkAvailable = null;
+let retries = 0;
+unsettled.plugin.loadSwitcherPrefs = () => { retries++; };
+unsettled.plugin.getSwitcherPrefs = () => null;
+unsettled.plugin.checkRoute();
+unsettled.plugin.checkRoute();
+unsettled.plugin.checkRoute();
+ok('preferences that have not arrived are retried on every tick, not cached away ('
+   + retries + ' of 3)', retries === 3);
+
+console.log('\n── And it slows down when there is nothing to do ───────────────');
+
+// Playback is the one state where the plugin has nothing to do and the device has least
+// to spare. The poll backs off rather than stopping, because the tick is also what
+// notices playback ending on a client whose URL does not change.
+const paced = build({});
+paced.plugin._switcherPrefs = { askOnStartup: false, location: 'button' };
+paced.plugin._panicLinkAvailable = false;
+paced.plugin.bindEvents();
+
+const intervals = () => paced.sandbox.__timers.filter(t => t.repeating && !t.cancelled);
+ok('a poll is armed', intervals().length >= 1);
+ok('at 500 ms on an ordinary page (' + (intervals().slice(-1)[0] || {}).ms + ')',
+   (intervals().slice(-1)[0] || {}).ms === 500);
+
+// Move to playback and let one tick run.
+paced.sandbox.location.hash = '#/videoosd.html';
+paced.sandbox.location.href = 'https://jf.local/web/#/videoosd.html';
+const tick = intervals().slice(-1)[0];
+tick.fn();
+
+ok('the route is seen as playback (' + paced.plugin._lastRouteType + ')',
+   paced.plugin._lastRouteType === 'videoosd');
+ok('and the poll backs off to 2 s (' + (intervals().slice(-1)[0] || {}).ms + ')',
+   (intervals().slice(-1)[0] || {}).ms === 2000);
+ok('the 500 ms one is stood down rather than left running alongside it',
+   intervals().length === 1);
+
+// Back out of playback and it speeds up again — otherwise the bubble would take seconds
+// to return, and a poll that only ever slows down eventually stops being a safety net.
+paced.sandbox.location.hash = '#/home.html';
+paced.sandbox.location.href = 'https://jf.local/web/#/home.html';
+intervals().slice(-1)[0].fn();
+ok('leaving playback restores 500 ms (' + (intervals().slice(-1)[0] || {}).ms + ')',
+   (intervals().slice(-1)[0] || {}).ms === 500);
+ok('and still exactly one poll is running', intervals().length === 1);
+
+console.log('');
+if (fails.length) {
+    fails.forEach(function (f) { console.log('   - ' + f); });
+    console.log(pass + ' passed, ' + fails.length + ' failed');
+    process.exit(1);
+}
+console.log(pass + ' passed, 0 failed');
+
+}
