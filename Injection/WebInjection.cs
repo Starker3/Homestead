@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.Homestead
     /// puts them there.
     ///
     /// This used to live inside <see cref="ProfilesBootstrapTask"/>, which patched the file on
-    /// disk. From 1.4.1 the same fragments are also injected on the fly by
+    /// disk. The same fragments are also injected on the fly by
     /// <see cref="ProfilesIndexMiddleware"/>, which serves index.html straight from the request
     /// pipeline and never touches the file. Both paths share this class so the tag they produce
     /// cannot drift apart — a mismatch would make the on-disk patcher and the middleware
@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.Homestead
         /// value depend on WHEN it was read: the bootstrap task can run before the Plugin
         /// constructor has assigned Plugin.Instance, so the tag could be written using one
         /// source and later compared against the other. If those two render differently
-        /// (e.g. "1.2.8" vs "1.2.8.0") the comparison never matches again and the dashboard
+        /// (e.g. "1.1.23" vs "1.1.23.0") the comparison never matches again and the dashboard
         /// shows "script update pending" forever, no matter how many times the file is
         /// rewritten or what permissions are granted.
         /// </summary>

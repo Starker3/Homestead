@@ -2,14 +2,14 @@
  * P4: television mode — the `jpf-tv` and `jpf-no-flex-gap` classes, and the CSS
  * baseline the two sets in the open issues can actually render.
  *
- * Run against the shipped 1.5.7 file and it fails, but be honest about *how*: the
+ * Run against an older client file and it fails, but be honest about *how*: the
  * detection assertions fail structurally, because applyDeviceClasses does not exist
  * there at all. That is a missing method, not a bisect. The CSS assertions further
  * down are the real discrimination — they run against the same extracted stylesheet
  * in both builds and fail on content.
  *
  *   node tests/js/tvmode.js                 # the working tree
- *   node tests/js/tvmode.js path/to/old.js  # 1.5.7, expected to fail
+ *   node tests/js/tvmode.js path/to/old.js  # an older file, expected to fail
  */
 'use strict';
 

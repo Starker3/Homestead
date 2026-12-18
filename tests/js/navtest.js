@@ -1,4 +1,4 @@
-// Exercises the 1.4.2 navigation work: the ticket that stops a slow form drawing
+// Exercises the navigation work: the ticket that stops a slow form drawing
 // itself over the screen you actually asked for, and the cache that stops four of
 // every five requests being made at all.
 //

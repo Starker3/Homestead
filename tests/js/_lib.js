@@ -9,8 +9,8 @@
  *  - Five resolved "Web/profiles.js" against the current directory, so they only ran
  *    from the repository root.
  *  - Four located the injected stylesheet by searching for the literal
- *    `style.innerHTML = ` + backtick. 1.5.4 changed that one word to textContent and
- *    all four stopped finding any CSS — silently, since a miss reads as an empty sheet
+ *    `style.innerHTML = ` + backtick. Changing that one word to textContent made
+ *    all four stop finding any CSS — silently, since a miss reads as an empty sheet
  *    rather than an error.
  *
  * Resolve paths from __dirname, and locate things by shape rather than by a literal
@@ -62,15 +62,14 @@ function stylesPath() {
  * It is a real file now (Web/styles.css), spliced into the served script by
  * ProfilesController.PublishStyles. Before that it was a 1,400-line template literal
  * inside injectStyles, and this function used to have to find it by shape and guard
- * against it being truncated by a stray backtick — the defect that shipped 1.5.2 and
- * 1.5.3-beta dead. None of that is reachable any more; a .css file has no host string
+ * against it being truncated by a stray backtick — a defect that would ship the script dead. None of that is reachable any more; a .css file has no host string
  * to terminate.
  *
  * `src` is still accepted and still honoured, for one reason: every harness takes the
  * source path as argv[2] so it can be pointed at an older checkout to prove it fails
  * there. In those builds the CSS really is inside the script, so when the argument
  * looks like the old shape it is parsed the old way. Drop this only when nothing needs
- * to bisect against a pre-1.5.9 build.
+ * to bisect against a build from before the stylesheet was a file.
  */
 function extractCss(src) {
     if (typeof src === 'string' && src.indexOf('injectStyles: function') !== -1) {

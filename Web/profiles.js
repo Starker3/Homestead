@@ -468,10 +468,10 @@
     /*
      * The stylesheet, spliced in by the server from Web/styles.css.
      *
-     * This used to be a 1,400-line template literal right inside injectStyles, and
-     * it cost two releases: a code comment containing two backticks ended the literal
-     * early, the file still parsed, node --check passed, and the script threw at
-     * runtime three calls into startup. 1.5.2 and 1.5.3-beta shipped dead.
+     * It is a real .css file rather than a template literal inside injectStyles. A
+     * stray backtick in such a literal would end it early: the file would still parse,
+     * node --check would pass, and the script would throw at runtime, three calls into
+     * startup.
      *
      * PublishStyles replaces the marker below with the CSS encoded as a JSON string
      * literal — double-quoted and fully escaped — so nothing in the stylesheet can
@@ -759,9 +759,9 @@
     /// there is nothing to go on.
     ///
     /// Homestead sits inside Jellyfin's own pages, so it speaks the language those pages
-    /// do: Settings → Display → Display language. Up to 1.7.0 it used the browser's
-    /// language list instead, so a French browser with Jellyfin set to English got
-    /// French profile screens around an English page, and the setting did nothing.
+    /// do: Settings → Display → Display language. The browser's language list is not
+    /// used: a French browser with Jellyfin set to English would get French profile
+    /// screens around an English page, and the setting would do nothing.
     ///
     /// Read in the order jellyfin-web itself decides (src/lib/globalize,
     /// updateCurrentCulture, verified against release-10.11.z):
@@ -1895,15 +1895,12 @@
 
         /// Runs one startup step, and refuses to let it take the rest of init() with it.
         ///
-        /// 1.5.2 shipped a stray backtick inside the stylesheet template literal in
-        /// injectStyles. The file still parsed — it was valid JavaScript, just not what
-        /// anyone meant — so the syntax check passed and it went out. At runtime
-        /// injectStyles threw, and because init() called these bare, the nine steps after
-        /// it never ran: no focus trap, so a remote could not reach the gate; no switcher
+        /// If a step threw and init() called them bare, every step after it would never
+        /// run: no focus trap, so a remote could not reach the gate; no switcher
         /// preferences; no panic shortcut, which is the escape hatch for exactly this;
-        /// no session validation. bindEvents had already run, so the route poll kept
-        /// raising an unstyled gate and the plugin looked alive while almost nothing
-        /// worked. A broken stylesheet should cost styling and nothing else.
+        /// no session validation. bindEvents would already have run, so the route poll
+        /// would keep raising an unstyled gate and the plugin would look alive while almost
+        /// nothing worked. A broken stylesheet should cost styling and nothing else.
         _step: function (name, fn) {
             try {
                 fn();
@@ -3000,7 +2997,7 @@
             // The injected head script consumes this key: it runs synchronously during head
             // parsing, while profiles.js is deferred, so by the time anything here looks the
             // key has been gone for the whole document parse. Reading localStorage alone made
-            // this function return null every single time, which left the 1.4.6 switch-loop
+            // this function return null every single time, which left the switch-loop
             // fix dead on arrival — the three-reload backstop was doing all the work.
             //
             // The head script republishes it as a window global for this reason. localStorage
@@ -3476,8 +3473,8 @@
         //   switcherLocation — 'button' (Homestead's floating header button) or 'menu'
         //                      (a row in Jellyfin's own user menu, no floating button).
         //
-        // These were one setting in 1.3.1-beta, which could not express "ask me on startup
-        // but put the switcher in Jellyfin's menu" — the combination issue #14 asked for.
+        // They are two settings so that "ask me on startup but put the switcher in
+        // Jellyfin's menu" can be expressed.
         //
         // checkRoute has to decide about the gate long before a network round trip could
         // answer, so both are mirrored into localStorage and read synchronously, with the
@@ -3505,7 +3502,7 @@
                 if (!cachedMaster || (cachedMaster !== currentUserId && cachedMaster !== knownMaster)) return null;
 
                 // 1.1.5: the location is always the menu (there is no floating button), and a
-                // cache from 1.3.1-beta (a single "mode") is no longer read: it is refetched.
+                // cache holding a single "mode" is not read: it is refetched.
                 if (typeof cached.askOnStartup !== 'boolean') return null;
                 const prefs = { askOnStartup: cached.askOnStartup, location: 'menu' };
 

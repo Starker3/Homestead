@@ -156,8 +156,8 @@ const ALL = ['ca', 'fr', 'pl', 'tr', 'de'];
 ok('the shipped list is empty until the server fills it in',
     Array.isArray(I.getLocales()) && I.getLocales().length === 0);
 
-// The reason this section exists. Until 1.7.0 the browser's language list decided, so
-// Jellyfin's own Display language setting did nothing to Homestead's screens.
+// The reason this section exists. The browser's language list does not decide: if it did,
+// Jellyfin's own Display language setting would do nothing to Homestead's screens.
 ok("Jellyfin's Display language decides, not the browser's",
     detectIn({ setting: 'fr', language: 'de-DE', languages: ['de-DE'] }, ALL) === 'fr');
 ok('Jellyfin set to English stays English on a French browser',

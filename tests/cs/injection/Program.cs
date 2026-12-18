@@ -20,7 +20,7 @@ static string RepoPath(params string[] parts)
     return System.IO.Path.Combine(all.ToArray());
 }
 
-// Exercises the 1.4.1 injection path against the compiled plugin:
+// Exercises the injection path against the compiled plugin:
 //   - WebInjection.Inject / Remove / IsFullyInjected  — the shared HTML surgery
 //   - 1.1.19: live serving is the only mechanism; index.html is never written
 //   - ProfilesIndexMiddleware.IsIndexPath             — what the middleware answers
@@ -131,13 +131,13 @@ Console.WriteLine("── A stale tag is replaced, not duplicated ────�
     // This is the case the middleware exists for: an index.html the server could not
     // rewrite, still carrying the tag from an older build.
     var stale = Clean.Replace("</body>",
-        "<script src=\"/plugins/homestead/profiles.js?v=1.2.8.0\" defer></script>\n</body>");
+        "<script src=\"/plugins/homestead/profiles.js?v=1.1.20.0\" defer></script>\n</body>");
     Check("stale document is not fully injected", IsFullyInjected(stale), false);
 
     var (changed, html) = Inject(stale);
     Check("reports a change", changed, true);
     Check("STILL exactly one body tag", CountScriptTags(html), 1);
-    Check("old version is gone", html.Contains("v=1.2.8.0"), false);
+    Check("old version is gone", html.Contains("v=1.1.20.0"), false);
     Check("new version is present", html.Contains($"profiles.js?v={ScriptVersion}"), true);
 }
 
@@ -300,18 +300,18 @@ Console.WriteLine("-- Which version is running, and which one is waiting (issue 
             void Folder(string name) => System.IO.Directory.CreateDirectory(
                 System.IO.Path.Combine(root, name));
 
-            Folder("Homestead_1.5.4.0");
-            Folder("Homestead_1.5.6.0");
-            Folder("Homestead_1.5.10.0");   // must beat 1.5.6 — string ordering would not
+            Folder("Homestead_1.1.4.0");
+            Folder("Homestead_1.1.6.0");
+            Folder("Homestead_1.1.10.0");   // must beat 1.1.6 — string ordering would not
             Folder("Homestead_not-a-version");
             Folder("SomeOtherPlugin_9.9.9.0");
             Folder("Homestead");           // no version suffix at all
 
-            var running = System.IO.Path.Combine(root, "Homestead_1.5.4.0");
+            var running = System.IO.Path.Combine(root, "Homestead_1.1.4.0");
 
-            Check("finds the newest sibling", Scan(running), "1.5.10.0");
-            Check("compares numerically, not as text (1.5.10 beats 1.5.6)",
-                  Scan(running) != "1.5.6.0", true);
+            Check("finds the newest sibling", Scan(running), "1.1.10.0");
+            Check("compares numerically, not as text (1.1.10 beats 1.1.6)",
+                  Scan(running) != "1.1.6.0", true);
 
             // Another plugin's folders must not be read as ours. The prefix comes from the
             // folder we are in, so this is really a test that it is not matching loosely.

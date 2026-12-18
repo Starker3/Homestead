@@ -63,7 +63,7 @@ such a server. See [Security](security.md).
 Each profile keeps its own library list and re-applies it when someone enters the
 profile. That's what restores a profile after Jellyfin resets a user's settings.
 
-Adding or removing a library in **Dashboard → Users** sticks from 1.7.2: the profile's
+Adding or removing a library in **Dashboard → Users** sticks: the profile's
 list follows it. Two exceptions:
 
 - A profile set to every library (nothing ticked in **Edit Profile → Libraries**) always

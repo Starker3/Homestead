@@ -95,7 +95,7 @@ for (const ask of [true, false]) {
 }
 
 console.log('');
-console.log('A 1.3.1-beta single-mode cache is no longer read (1.1.5)');
+console.log('A single-mode cache is no longer read (1.1.5)');
 console.log('--------------------------------------------------------');
 
 reset(MASTER, { mode: 'gate', masterUserId: MASTER }, null);
@@ -151,7 +151,7 @@ check('ask+menu is reachable (issue #14)', PP.shouldAskOnStartup(), true);
 // same answer on all my devices" takes this machine out of the household answer without
 // touching the others; re-checking it pushes this machine's answer back up.
 //
-// Every case below is red against 1.6.1, which has no such thing.
+// Every case below is red against a client with no such thing.
 
 console.log('');
 console.log('One device keeping its own answer');
@@ -260,7 +260,7 @@ if (HAS_DEVICE_GATE) {
     console.log('-----------------------');
 
     // Nothing else in the suite runs showSwitcherModeModal, and "it parses" is not "it
-    // runs" — that distinction shipped 1.5.2 and 1.5.3-beta dead on arrival. Render it for
+    // runs". Render it for
     // real and read the markup back.
     const boxChecked = (html, id) => new RegExp('id="' + id + '"\\s+checked\\s').test(html);
 

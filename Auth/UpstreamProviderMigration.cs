@@ -75,7 +75,7 @@ namespace Jellyfin.Plugin.Homestead.Auth
             ArgumentNullException.ThrowIfNull(users);
             ArgumentNullException.ThrowIfNull(logger);
 
-            // Never write an empty id: Jellyfin cannot load a user row with one (upstream 1.6.1.2).
+            // Never write an empty id: Jellyfin cannot load a user row with one.
             if (string.IsNullOrWhiteSpace(defaultProviderId) || IsUpstreamProvider(defaultProviderId))
             {
                 logger.LogError("Homestead: no usable default authentication provider id; accounts were not migrated.");

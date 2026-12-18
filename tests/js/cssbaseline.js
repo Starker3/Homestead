@@ -15,7 +15,7 @@
  * check that merely counted modern features would go green the moment someone deleted
  * a fallback, because the feature count would not change.
  *
- * Against 1.5.7 this fails on clamp, aspect-ratio, inset, :focus-visible and every
+ * Against an older client file this fails on clamp, aspect-ratio, inset, :focus-visible and every
  * flex gap — which is the point; those were all really unguarded there.
  *
  *   node tests/js/cssbaseline.js [path/to/profiles.js]

@@ -2,9 +2,9 @@
  * The bundle contract: what the server splices into profiles.js before serving it.
  *
  * The stylesheet is Web/styles.css now, not a template literal inside injectStyles.
- * That removes the failure mode that shipped 1.5.2 and 1.5.3-beta dead — a code comment
- * containing two backticks ended the literal early, the file still parsed, node --check
- * passed, and the script threw three calls into startup — but it introduces a new one
+ * That removes a failure mode — a code comment containing two backticks ending the
+ * literal early, the file still parsing, node --check passing, and the script throwing
+ * three calls into startup — but it introduces a new one
  * this file exists to close: the splice is done in TWO places, by
  * ProfilesController.PublishStyles for real clients and by _lib.readClientBundle for the
  * harnesses. If those drift, every harness downstream is asserting about a script nobody
@@ -47,9 +47,9 @@ ok('profiles.js no longer carries the stylesheet',
  *
  * An absolute ceiling answers "how big is this file". The question this section asks is
  * "has the stylesheet come back into it" — a coarser check standing in for a precise one,
- * which is the shape this repository has shipped three bugs past. It also rots: by 1.6.1
- * the client had grown to within a few hundred characters of the ceiling, so the next
- * honest change was going to fail it, and the obvious repair is to raise the number. Do
+ * which is the shape of check that goes wrong quietly. It also rots: once the client
+ * grows to within a few hundred characters of the ceiling, the next honest change
+ * fails it, and the obvious repair is to raise the number. Do
  * that twice and the check passes for years while measuring nothing in particular.
  *
  * So ask the real question. Every rule in styles.css opens with a selector line, and those

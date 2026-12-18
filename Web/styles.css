@@ -1,11 +1,10 @@
 /*
  * Homestead's client stylesheet.
  *
- * This was 1,400 lines living inside a JavaScript template literal, and that cost
- * two releases: a code comment containing two backticks closed the literal early,
- * so the file still PARSED — node --check passed — and threw at runtime three calls
- * into startup, taking the nine steps after it down with it. 1.5.2 and 1.5.3-beta
- * shipped dead that way.
+ * It is a file of its own, not a JavaScript template literal: a stray backtick in
+ * such a literal would close it early, so the script would still PARSE — node --check
+ * would pass — and throw at runtime three calls into startup, taking the steps after
+ * it down with it.
  *
  * A .css file cannot do that. There is no host language left to terminate, so the
  * failure mode is gone at the language level rather than guarded against.

@@ -21,7 +21,7 @@ using System.Reflection;
 //   2. a replay of the legacy folder computation, to show what it produced for a
 //      main account.
 //
-// Be clear about which of those bisects. The truth table cannot: against 1.5.7 the
+// Be clear about which of those bisects. The truth table cannot: against a build from before the guard the
 // guard simply does not exist, and a missing method is a structural failure, not
 // evidence. The replay cannot either — it is arithmetic over local values, so it
 // passes in both builds; it is a demonstration of the consequence, kept because the
@@ -175,8 +175,7 @@ var controllerSrc = System.IO.File.ReadAllText(
     System.IO.Path.Combine(root, "Controllers", "ProfilesController.cs"))
     .Replace("\r\n", "\n");
 
-// The inheritance block moved out of SwitchProfile into Auth/ProfilePolicySync.cs in
-// 1.6.7, so that a profile opened on a television's sign-in screen gets it too. The
+// The inheritance block moved out of SwitchProfile into Auth/ProfilePolicySync.cs so that a profile opened on a television's sign-in screen gets it too. The
 // assertions below are about "what the switch does", which is now the controller plus the
 // method it calls, so both are read. The wiring checks further down are what make sure the
 // switch still calls it.

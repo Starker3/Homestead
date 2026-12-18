@@ -179,7 +179,7 @@ namespace Jellyfin.Plugin.Homestead.Configuration
         public bool RestrictedMayRequest { get; set; } = false;
 
         // 1.1.19: IndexInjectionMode is gone. The client script is only ever served
-        // live (1.4.1's middleware); index.html is never written. An older file with it loads.
+        // live (by the middleware); index.html is never written. An older file with it loads.
 
         /// <summary>
         /// PBKDF2 hash of the emergency disable code, or null when the feature is off (the

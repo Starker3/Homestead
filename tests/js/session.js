@@ -160,7 +160,7 @@ ok('a mirror older than the window is not trusted',
 console.log();
 console.log('── Upgrading from the Tizen-only mirror ────────────────────────');
 
-// Written by 1.4.5 and earlier: a bare string with no timestamp. Must not sign anyone out.
+// Written by an older build: a bare string with no timestamp. Must not sign anyone out.
 const legacy = Object.assign({}, cold);
 legacy['jpf-persist-' + ACTIVE] = 'token-from-an-older-build';
 legacy[SWITCHING] = '1';

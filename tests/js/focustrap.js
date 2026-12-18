@@ -1,4 +1,4 @@
-﻿// Exercises the 1.3.3 client changes that have no browser to test them in:
+﻿// Exercises the client changes that have no browser to test them in:
 // the D-pad focus trap (issue #16), the surface resolution that decides what the
 // trap applies to, and the server-address rewrite for plugin image URLs (Tizen).
 
@@ -27,7 +27,7 @@ function makeStorage() {
 const noopEl = { style: {}, classList: { add() {}, remove() {}, contains: () => false }, appendChild() {}, addEventListener() {} };
 
 // Captures what profiles.js binds, so the trap handlers can be invoked. The trap moved
-// from document to window in 1.5.13 and both are recorded, so this file can still be
+// from document to window and both are recorded, so this file can still be
 // pointed at an earlier client and reach the assertions that discriminate.
 const documentListeners = [];
 const windowListeners = [];

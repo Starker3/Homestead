@@ -849,7 +849,7 @@
                     // On unless switched off, including on a configuration saved before the setting existed.
                     page.querySelector('#enableStarterAvatars').checked = config.EnableStarterAvatars !== false;
                     page.querySelector('#profileImageQuality').value = normalizeImageQuality(config.ProfileImageQuality);
-                    // Absent on a configuration written before 1.3.4 — keep the shipped defaults.
+                    // Absent on a configuration written before the setting existed — keep the shipped defaults.
                     page.querySelector('#defaultAskOnStartup').checked = config.DefaultAskOnStartup !== false;
                     // Off unless switched on, including on a configuration saved before 1.1.0.
                     page.querySelector('#alwaysStarkfinLook').checked = config.AlwaysStarkfinLook === true;
@@ -919,8 +919,8 @@
                 return String(guid).toLowerCase().replace(/[^a-z0-9]/g, '');
             }
 
-            // Says whether the pipeline hook is actually there. Worth showing plainly: it is new
-            // in 1.4.1, and "it did not attach" and "it attached and had nothing to do" look
+            // Says whether the pipeline hook is actually there. Worth showing plainly:
+            // "it did not attach" and "it attached and had nothing to do" look
             // identical from the outside.
             function renderMechanism(page, result) {
                 const line = page.querySelector('#middlewareStatusLine');

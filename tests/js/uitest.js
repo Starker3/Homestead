@@ -1,4 +1,4 @@
-// Structural checks for the 1.4.3 UI pass. Nothing renders here — these pin the
+// Structural checks for the UI. Nothing renders here — these pin the
 // facts that broke silently last time: a control that lost its remote-reachable
 // wrapper, a handler left bound to markup that no longer exists, an unbalanced
 // container, a CSS rule an inline style outranks.

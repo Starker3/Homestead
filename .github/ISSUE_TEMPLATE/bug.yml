@@ -20,8 +20,8 @@ body:
     id: version
     attributes:
       label: Homestead version
-      description: Dashboard → Plugins → Homestead, top right. Include `-beta` if it is there.
-      placeholder: "1.5.4-beta"
+      description: Dashboard → Plugins → Homestead, top right. 
+      placeholder: "1.1.23"
     validations:
       required: true
 

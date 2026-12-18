@@ -24,7 +24,7 @@ namespace Jellyfin.Plugin.Homestead
             // ProfilesBootstrapTask runs at every server startup.
             //
             // It does NOT patch index.html in the default configuration, whatever this
-            // comment used to say. Since 1.4.1 the default mode is Middleware, and
+            // comment used to say. The default mode is Middleware, and
             // TryPatchIndex returns without touching the file unless an administrator has
             // explicitly chosen a mode that writes to it. The old wording here was the
             // written source of the most common false support report we get — an index.html

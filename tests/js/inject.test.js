@@ -1,12 +1,11 @@
 /*
  * Does the client script actually start up?
  *
- * Written against the defect that shipped in 1.5.2 and 1.5.3-beta: two unescaped
- * backticks inside injectStyles' CSS template literal ended the literal early. The file
- * stayed valid JavaScript — `node --check` passed and the release went out — but at
- * runtime the expression became a tagged template on an undeclared identifier and threw
- * ReferenceError. injectStyles is the third call in init(), so the nine steps after it
- * never ran.
+ * Written against this failure: two unescaped backticks inside a CSS template literal
+ * would end the literal early. The file would stay valid JavaScript — `node --check`
+ * would pass — but at runtime the expression would become a tagged template on an
+ * undeclared identifier and throw ReferenceError. injectStyles is the third call in
+ * init(), so the nine steps after it would never run.
  *
  * The lesson this file exists to enforce: "does it parse" is not "does it run". Every
  * assertion below executes the shipped code rather than inspecting its text.
@@ -176,7 +175,7 @@ if (P) {
     if (sheet) {
         const css = sheet.textContent || sheet.innerHTML || '';
         // A floor, and the reason for it has changed. It used to guard against a literal
-        // cut off at the first stray backtick — the defect that shipped 1.5.2 dead — and
+        // cut off at the first stray backtick — that failure — and
         // 60,000 sat just under the inline sheet's ~68,500. The stylesheet is a real .css
         // file now and cannot be truncated that way, and de-indenting it out of the
         // JavaScript took ~25,000 characters of leading whitespace off, so the true size

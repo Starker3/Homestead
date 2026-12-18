@@ -5,8 +5,8 @@
  * declaration those browsers cannot parse is dropped in silence. The script has the
  * harsher failure mode and had no check at all: one token of syntax newer than the
  * engine and the *entire file* fails to parse, so Homestead does not run — no gate, no
- * switcher, no message. That is the shape of the defect that made 1.5.2 and 1.5.3
- * dead on arrival, arriving by a different door.
+ * switcher, no message. That is the same shape of failure as a script that throws on startup, arriving by
+ * a different door.
  *
  * The floor is Chromium 53: webOS 4.5, the 2019 LG sets. webOS 5 (the LG set in
  * issue #16) is 68, Tizen 6.0 is 76.

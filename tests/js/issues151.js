@@ -1,11 +1,11 @@
 // Issues #22, #23 and #24, against the real profiles.js.
 //
-// Run against the shipped 1.5.0 file first: every assertion here must FAIL there, or it
+// Run against an older client file first: every assertion here must FAIL there, or it
 // is not testing the fix. Same technique as busy.js and session.js — evaluate the file
 // with init() swapped for an export, so these are the methods that ship.
 //
 //   node issues151.js                 # the working tree
-//   node issues151.js path/to/old.js  # a checkout of 1.5.0, expected to fail
+//   node issues151.js path/to/old.js  # an older checkout, expected to fail
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
@@ -200,8 +200,8 @@ if (typeof P.reloadAtHome === 'function') {
         calls.length === 1 && calls[0][0] === 'reload');
 }
 
-// Both reload sites must actually call it. A helper nothing uses is the shape the
-// 1.4.6 session fix took, which sat inert for three releases.
+// Both reload sites must actually call it. A helper nothing uses is the shape an
+// earlier session fix once took, and it sat inert for three releases.
 function countOutsideHelper(needle) {
     return src.split(needle).length - 1;
 }
@@ -586,7 +586,7 @@ ok('it warns that the admin Restart button is not enough on Docker',
 ok('the mechanism payload carries it',
     /RestartRequired = ProfilesBootstrapTask\.RestartRequired,/.test(ctrl));
 
-// TryUnpatchIndex still trusted IsRegistered, the signal 1.4.8 removed everywhere else.
+// TryUnpatchIndex still trusted IsRegistered, the signal removed everywhere else.
 ok('unpatching no longer reports success merely because the plugin loaded',
     boot.indexOf('InjectionSucceeded = ProfilesIndexMiddleware.IsRegistered;') === -1);
 

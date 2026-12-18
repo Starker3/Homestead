@@ -1281,8 +1281,8 @@ namespace Jellyfin.Plugin.Homestead.Controllers
         /// How the client script is reaching the browser, and whether the request-pipeline hook
         /// is doing anything.
         /// <para>
-        /// Reported next to every injection status because from 1.4.1 an index.html with no tag
-        /// in it is no longer necessarily a failure — it is the expected state when the plugin
+        /// Reported next to every injection status because an index.html with no tag
+        /// in it is not necessarily a failure — it is the expected state when the plugin
         /// is injecting on the fly.
         /// </para>
         /// </summary>
@@ -1343,7 +1343,7 @@ namespace Jellyfin.Plugin.Homestead.Controllers
 
         /// <summary>
         /// Plugin version for display and cache-busting. Prefers the informational version,
-        /// which carries any pre-release label (e.g. "1.2.7-beta") that the numeric assembly
+        /// which carries any pre-release label (e.g. "1.1.23-beta") that the numeric assembly
         /// version cannot represent — Jellyfin requires the latter to be purely numeric.
         /// Falls back to the numeric version so this can never go stale the way a hardcoded
         /// literal does.
@@ -3186,13 +3186,11 @@ namespace Jellyfin.Plugin.Homestead.Controllers
         /// <summary>
         /// Splices <c>Web/styles.css</c> into the served script.
         /// <para>
-        /// The stylesheet used to be a 1,400-line template literal inside
-        /// <c>injectStyles</c>. In 1.5.2 a code comment in it contained two backticks; they
-        /// closed and reopened the literal, the file stayed valid JavaScript so
-        /// <c>node --check</c> passed, and at runtime <c>injectStyles</c> threw three calls
-        /// into <c>init()</c> and took the nine steps after it down. 1.5.2 and 1.5.3-beta
-        /// shipped dead. The stylesheet is a real .css file now, so there is no host string
-        /// left for its contents to terminate.
+        /// The stylesheet is a real .css file rather than a template literal inside the
+        /// script. A stray backtick in such a literal would end it early: the file would
+        /// still be valid JavaScript, <c>node --check</c> would pass, and <c>injectStyles</c>
+        /// would throw at runtime and take the startup steps after it down. A .css file has
+        /// no host string for its contents to terminate.
         /// </para>
         /// <para>
         /// Encoded as a JSON string literal rather than interpolated. That is what makes the
@@ -3456,7 +3454,7 @@ namespace Jellyfin.Plugin.Homestead.Controllers
                 if (request.AskOnStartup.HasValue)
                     masterMapping.AskOnStartup = request.AskOnStartup.Value;
 
-                // 1.1.19: a switcherLocation or 1.3.1 switcherMode an older script
+                // 1.1.19: a switcherLocation or switcherMode an older script
                 // sends is ignored; nothing about either is stored.
                 askOnStartup = StartupPrompt.AskOnStartup(masterMapping, config.DefaultAskOnStartup);
                 Plugin.Instance?.SaveConfiguration();

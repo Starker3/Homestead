@@ -60,8 +60,8 @@ namespace Jellyfin.Plugin.Homestead
     /// served is not the file being patched.
     /// </para>
     /// <para>
-    /// <strong>This buffers the downstream response; it does not short-circuit.</strong> Until
-    /// 1.4.4 it read the file itself and answered the request, which was simpler and wrong: this
+    /// <strong>This buffers the downstream response; it does not short-circuit.</strong> It
+    /// does not read the file itself and answer the request, which would be simpler and wrong: this
     /// middleware sits at the very front of the pipeline, so answering here means nothing further
     /// down ever sees the request. jellyfin-plugin-file-transformation swaps the static file
     /// providers (by Harmony patch) so that the static file layer returns an already-transformed

@@ -21,7 +21,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 // done outside a live server. This is the path that produces /web/index.html for every
 // user of the plugin: if it writes the wrong thing, nobody's Jellyfin loads at all.
 //
-// From 1.4.4 the middleware buffers the downstream response instead of answering the
+// The middleware buffers the downstream response instead of answering the
 // request itself, so that jellyfin-plugin-file-transformation — which swaps the static
 // file providers underneath us — still gets to produce the document we then edit. Most of
 // what follows is about that: the capture has to survive SendFileAsync, a PipeWriter, and

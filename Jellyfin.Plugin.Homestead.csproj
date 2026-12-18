@@ -63,7 +63,7 @@
     <EmbeddedResource Include="Web/profiles.js" />
     <!-- Spliced into profiles.js as it is served, by ProfilesController.PublishStyles.
          A real .css file rather than a template literal inside the script: that is what
-         makes the 1.5.2 failure impossible at the language level. -->
+         means a stray backtick cannot end the stylesheet early and break the script. -->
     <EmbeddedResource Include="Web/styles.css" />
     <!-- the text-only library tile is Jellyfin's collage drawn on this. -->
     <EmbeddedResource Include="LibraryArt/text-tile-background.png" LogicalName="Jellyfin.Plugin.Homestead.LibraryArt.text-tile-background.png" />

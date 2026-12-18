@@ -55,7 +55,7 @@ object MakePrefMapping(bool? ask)
 }
 
 // 1.1.19: only "Who's Watching? on start" is left. The switcher location and
-// Bonfire's 1.3.1 "switcher mode" are gone; an account's own choice beats the default.
+// Bonfire's "switcher mode" are gone; an account's own choice beats the default.
 var askOf = asm.GetType("Jellyfin.Plugin.Homestead.Configuration.StartupPrompt", true).GetMethod("AskOnStartup", Flags)
     ?? throw new Exception("StartupPrompt.AskOnStartup not found");
 bool Ask(object mapping, bool defaultAsk = true) => (bool)askOf.Invoke(null, new object[] { mapping, defaultAsk });

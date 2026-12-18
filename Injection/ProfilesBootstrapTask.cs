@@ -215,7 +215,7 @@ namespace Jellyfin.Plugin.Homestead
             var (running, newest) = FindInstalledVersions();
             if (newest == null) return null;
 
-            // The running version may carry a pre-release label ("1.5.6-beta") while the
+            // The running version may carry a pre-release label ("1.1.23-beta") while the
             // folder name never does, so compare on the numeric part only.
             var dash = running.IndexOf('-');
             var numeric = dash > 0 ? running.Substring(0, dash) : running;
@@ -551,7 +551,7 @@ namespace Jellyfin.Plugin.Homestead
                 // Named versions rather than "a restart is required" on its own (issue #25).
                 // An administrator who has already restarted, or who pressed Jellyfin's own
                 // Restart button on a Docker image where it does not restart the process,
-                // could not tell a stale message from a live one. "Running 1.5.3, 1.5.4 is
+                // could not tell a stale message from a live one. "Running 1.1.22, 1.1.23 is
                 // installed" is checkable against what they just did.
                 var (running, newest) = FindInstalledVersions();
                 var versions = newest != null && newest != running
@@ -746,7 +746,7 @@ namespace Jellyfin.Plugin.Homestead
             // Not IsRegistered — RegisterServices sets that unconditionally, so it is true
             // wherever the plugin loads and says nothing about whether the hook reached the
             // pipeline. This is the same dishonest signal RefreshInjectionStatus stopped
-            // using in 1.4.8; it was left behind here. At startup nothing has been served
+            // using; it was left behind here. At startup nothing has been served
             // yet, so this is false until the dashboard recomputes — which it always does
             // before reading it.
             InjectionSucceeded = ProfilesIndexMiddleware.HasSeenIndexRequest

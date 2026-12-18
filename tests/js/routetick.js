@@ -209,8 +209,8 @@ p._panicLinkAvailable = false;
 // First tick primes whatever caching exists; the measurement is of the ones after it,
 // which is what 119 of every 120 ticks in a minute actually are.
 p.checkRoute();
-// Gate off and signed in: since 1.6.4.1 the button stands here with no profile session
-// (before, nothing at all was shown and there was no way to switch), so this fixture goes
+// Gate off and signed in: the button stands here with no profile session
+// (so there is always a way to switch), so this fixture goes
 // through the header search and starts inside its startup grace. Retire the grace and pay
 // the one-off searches, exactly as the "profile active" section below explains — what is
 // measured is the steady state, and the grace is bounded separately further down.
@@ -281,10 +281,10 @@ Object.keys(bySelector).forEach(function (sel) {
 
 console.log('\n── With a profile actually active, which is the normal case ────');
 
-// The measurement above has no active profile session. Until 1.6.4.1 that mattered a great
-// deal: evaluateFloatingBubbleVisibility returned early without one, so the header search
-// underneath it never ran and the numbers above were of a page with no button on it. With
-// the gate off it now stands regardless; with the gate on it still needs the session the
+// The measurement above has no active profile session. That would matter a great
+// deal if evaluateFloatingBubbleVisibility returned early without one: the header search
+// underneath it would never run and the numbers above would be of a page with no button on it. With
+// the gate off it stands regardless; with the gate on it still needs the session the
 // gate provides, and a household using this plugin is signed into a profile essentially
 // all the time, so these numbers are the ones that count.
 const live = build({});
@@ -318,8 +318,8 @@ ok('no full-document walk while a profile is active'
 // Every selector here is one the browser resolves twice a second for the whole session.
 // A selector that cannot match anything is pure cost, and there were five of them in the
 // header search alone.
-// The OSD watch and the user menu. Against 1.5.6 this was ten, two of them full-document
-// walks (the floating button's header search, removed in 1.1.5).
+// The OSD watch and the user menu. With the floating button's header search it was ten, two of them full-document
+// walks (removed in 1.1.5).
 ok('a tick with a profile active runs two document queries, the OSD watch and the user menu ('
    + liveTotal.toFixed(1) + ')', liveTotal <= 2);
 

@@ -1463,7 +1463,7 @@ Every account and profile, and whether the client script is reaching browsers.
   "failureReason": null,
   "serviceAccount": "NT AUTHORITY\\NETWORK SERVICE",
   "isWindows": true,
-  "pluginVersion": "1.6.6",
+  "pluginVersion": "1.1.23",
   "mechanism": { "mode": "middleware", "restartRequired": false, "middlewareActive": true }
 }
 ```
@@ -1600,7 +1600,7 @@ remakes the pictures made from it; `"skip": false` allows it again. Returns
 The whole configuration, with the version and time.
 
 ```json
-{ "exportedUtc": "2026-08-31T18:04:11Z", "pluginVersion": "1.6.6.0", "configuration": { "MaxProfilesPerUser": 5, "Mappings": [] } }
+{ "exportedUtc": "2026-08-31T18:04:11Z", "pluginVersion": "1.1.23.0", "configuration": { "MaxProfilesPerUser": 5, "Mappings": [] } }
 ```
 
 It includes every PIN, hashed. A four-digit PIN can be recovered from its hash quickly, so

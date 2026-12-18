@@ -92,7 +92,7 @@ Ok("but the unreadable file is still kept", Directory.GetFiles(nothing, "*.unrea
 Console.WriteLine();
 Console.WriteLine("── A device record from before owners existed (R-1050) ─────────");
 
-// What 1.7.3 wrote: a device with a MasterUserId and no Owners element at all.
+// What an older Homestead or Bonfire wrote: a device with a MasterUserId and no Owners element at all.
 var legacy = NewDir();
 var legacyHost = new Plugin(new StubPaths(legacy), new RealXml());
 _ = legacyHost.Configuration;
